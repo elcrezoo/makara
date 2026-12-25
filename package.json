@@ -1,0 +1,37 @@
+{
+  "name": "heimer-edit",
+  "version": "0.1.0",
+  "description": "Tarayıcıda çalışan video ve fotoğraf düzenleme uygulaması",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run tests/unit",
+    "test:e2e": "node tests/e2e/run.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@fontsource/archivo-black": "^5.3.1",
+    "@fontsource/bebas-neue": "^5.3.1",
+    "@fontsource/caveat": "^5.3.1",
+    "@fontsource/dm-serif-display": "^5.3.1",
+    "@mediabunny/aac-encoder": "^1.66.8",
+    "lucide-react": "^1.96.0",
+    "mediabunny": "^1.66.8",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  },
+  "private": true,
+  "type": "module"
+}
