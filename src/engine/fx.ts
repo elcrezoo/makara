@@ -2,7 +2,7 @@ import type { Chroma, Effect, Mask } from '../model'
 import { COMMON, CUTOUT, EFFECTS, TRANSITIONS } from './glsl'
 
 type Program = { prog: WebGLProgram; loc: (name: string) => WebGLUniformLocation | null }
-type Pass = { key: string; code: string; set: (gl: WebGL2RenderingContext, loc: Program['loc']) => void }
+type Pass = { key: string; code: string; open?: boolean; set: (gl: WebGL2RenderingContext, loc: Program['loc']) => void }
 
 const VERT = '#version 300 es\nin vec2 v;out vec2 o;void main(){o=v*.5+.5;gl_Position=vec4(v,0,1);}'
 const MASKS: Mask['kind'][] = ['none', 'circle', 'rect', 'split', 'band', 'heart', 'star']
@@ -54,12 +54,16 @@ export class Fx {
     return t
   }
 
-  private program(key: string, body: string): Program {
+  private program(key: string, body: string, open = false): Program {
     const had = this.programs.get(key)
     if (had) return had
     const gl = this.gl
     const prog = gl.createProgram()!
-    const frag = `#version 300 es\nprecision highp float;in vec2 o;out vec4 color;uniform sampler2D A,B;${COMMON}
+    const frag = open ? `#version 300 es
+precision highp float;in vec2 o;out vec4 color;uniform sampler2D A,B;uniform float progress,ratio;
+vec4 getFromColor(vec2 q){return texture(A,q);} vec4 getToColor(vec2 q){return texture(B,q);}
+${body}
+void main(){vec4 c=transition(o);color=vec4(clamp(c.rgb,0.,1.),1.);}` : `#version 300 es\nprecision highp float;in vec2 o;out vec4 color;uniform sampler2D A,B;${COMMON}
 vec4 a(vec2 q){return texture(A,q);} vec4 b(vec2 q){return texture(B,q);} vec4 s(vec2 q){return texture(A,q);}
 ${body}
 void main(){vec4 c=run(o);color=vec4(clamp(c.rgb,0.,1.),clamp(c.a,0.,1.));}`
@@ -107,7 +111,7 @@ void main(){vec4 c=run(o);color=vec4(clamp(c.rgb,0.,1.),clamp(c.a,0.,1.));}`
 
   private draw(pass: Pass, W: number, H: number) {
     const gl = this.gl
-    const { prog, loc } = this.program(pass.key, pass.code)
+    const { prog, loc } = this.program(pass.key, pass.code, pass.open)
     gl.useProgram(prog)
     gl.uniform1i(loc('A'), 0)
     gl.uniform1i(loc('B'), 1)
@@ -125,7 +129,7 @@ void main(){vec4 c=run(o);color=vec4(clamp(c.rgb,0.,1.),clamp(c.a,0.,1.));}`
     this.upload(1, b)
     this.upload(0, a)
     this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, null)
-    this.draw({ key: `t:${def.id}`, code: def.code, set: (gl, loc) => gl.uniform1f(loc('p'), p) }, W, H)
+    this.draw({ key: `t:${def.id}`, code: def.code, open: def.open, set: (gl, loc) => gl.uniform1f(loc(def.open ? 'progress' : 'p'), p) }, W, H)
     return this.canvas
   }
 

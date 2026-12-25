@@ -25,15 +25,16 @@ Bir şablon seç, yazılarını değiştir, fotoğraf ve videolarını ver. Maka
 
 | | |
 | --- | --- |
-| **Kurgu** | Bölme, kırpma, sıralama, hız, 5 hız eğrisi, tersten oynatma, sessiz yerleri tek dokunuşla kesme, kareyi dondurma, üst katmanlar, karışım modları, kesmeleri müziğin vuruşuna uydurma |
-| **Şablon ve çerçeve** | 12 video ve 8 fotoğraf şablonu, 14 hareketli sahne, her ölçüye uyan 17 çerçeve |
-| **Geçiş ve efekt** | 31 geçiş, 30 görüntü efekti, filtreler ve ayrıntılı renk ayarı |
-| **Animasyon** | Giriş, çıkış ve döngü hareketleri; konum, boyut, dönüş ve saydamlık için anahtar kareler |
-| **Yazı** | 22 stil, 18 yazı tipi, harf harf ve kelime kelime canlanan yazılar, kemer yazı, çıkartmalar, QR kod |
+| **Kurgu** | Bölme, kırpma, sıralama, hız, 5 hız eğrisi, ayar katmanı, tersten oynatma, sessiz yerleri tek dokunuşla kesme, kareyi dondurma, üst katmanlar, karışım modları, kesmeleri müziğin vuruşuna uydurma |
+| **Şablon ve çerçeve** | 20 video ve 8 fotoğraf şablonu, 14 hareketli sahne, her ölçüye uyan 17 çerçeve |
+| **Geçiş ve efekt** | 89 geçiş, 30 görüntü efekti, filtreler |
+| **Renk** | Eğriler, renk tekerlekleri (gölge, orta, açık ton), renk renk ayar, `.cube` LUT dosyası açma |
+| **Animasyon** | Giriş, çıkış ve döngü hareketleri; konum, boyut, dönüş ve saydamlık için anahtar kareler, hareket takibi, After Effects animasyonu (Lottie) açma |
+| **Yazı** | 22 stil, 18 yazı tipi, harf harf ve kelime kelime canlanan yazılar, kemer yazı, 41 hareketli çıkartma, QR kod |
 | **Altyazı** | Konuşmadan otomatik altyazı, Türkçe dahil 8 dil, söylenen kelimeyi vurgulama, SRT dosyası açma |
 | **Kesme** | Fotoğrafta arka plan silme, yeşil ve mavi perde, 6 maske, yüz ve plaka gizleme |
-| **Ses** | Çok kanallı müzik, 20 ses efekti, ses kaydı, konuşurken müziği kısma, ses değiştirme |
-| **Fotoğraf** | Filtre, renk, efekt, kırpma, ufuk düzeltme, üzerine çizme, yazı, çerçeve, 9 fotoğrafa kadar kolaj |
+| **Ses** | Çok kanallı müzik, 20 ses efekti, dengeleyici, ses kaydı, konuşurken müziği kısma, ses değiştirme |
+| **Fotoğraf** | Filtre, renk, efekt, kırpma, ufuk düzeltme, katmanlar ve karışım modları, leke silme, klonlama, arka plan değiştirme, üzerine çizme, yazı, çerçeve, 9 fotoğrafa kadar kolaj |
 | **Kayıt** | 4K'ya kadar MP4, GIF, yalnız ses (WAV), JPG, PNG, WebP |
 
 <img src="docs/gorsel/acik.jpg" alt="Açık görünümde çerçeve seçimi">
@@ -91,4 +92,4 @@ Sağ üstteki robot simgesine bas, çıkan ayarı MCP destekleyen bir yapay zek�
 
 Hata ve önerilerini [Issues](https://github.com/elcrezoo/makara/issues) sayfasına yazabilirsin.
 
-Geliştirici: [elcrezoo](https://github.com/elcrezoo). Şablon örneklerindeki fotoğraflar kamu malı ya da CC0: kedi (Stefan van der Walt), kahve (Rachel Michetti), roket (SpaceX). Yazı tipleri açık lisanslıdır ([Fontsource](https://fontsource.org)). Çerçeve, çıkartma ve ses efektleri bu proje için üretildi.
+Geliştirici: [elcrezoo](https://github.com/elcrezoo). Şablon örneklerindeki fotoğraflar kamu malı ya da CC0: kedi (Stefan van der Walt), kahve (Rachel Michetti), roket (SpaceX). Yazı tipleri açık lisanslıdır ([Fontsource](https://fontsource.org)). Hazır geçişlerin 58'i [gl-transitions](https://gl-transitions.com) projesinden (MIT), hareketli çıkartmalar [Noto Animated Emoji](https://googlefonts.github.io/noto-emoji-animation/) koleksiyonundan (Google, CC BY 4.0) gelir; yazarların tam listesi [lisanslar.txt](public/lisanslar.txt) dosyasında. Çerçeve, çizim çıkartma ve ses efektleri bu proje için üretildi.

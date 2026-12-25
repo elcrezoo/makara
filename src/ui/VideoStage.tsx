@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { ASPECT_SIZE, type VideoDoc } from '../model'
+import { overlaysAt } from '../engine/compose'
 import { Player } from '../engine/player'
 import { useStore } from '../store'
 import { LayerOverlay } from './LayerOverlay'
@@ -67,7 +68,7 @@ function VisibleTexts({ video, width, height, fonts }: { video: VideoDoc; width:
   if (time < 0) return null
   return (
     <>
-      <LayerOverlay video={video} time={time} width={width} height={height} />
+      <LayerOverlay layers={overlaysAt(video, time)} time={time} width={width} height={height} />
       <TextOverlay texts={video.texts.filter((t) => time >= t.start - 0.001 && time < t.end + 0.001)} width={width} height={height} fonts={fonts} time={time} />
     </>
   )

@@ -84,16 +84,17 @@ export async function loadMedia(id: string, name: string, from: Origin): Promise
       const codec = ((await video.getCodec()) ?? 'bilinmeyen').toUpperCase()
       throw new Error(`${name} açılamadı. Tarayıcı ${codec} videoyu çözemiyor; H.264 MP4 olarak kaydedip yeniden dene.`)
     }
+    const alpha = await video.canBeTransparent()
     const width = await video.getDisplayWidth()
     const height = await video.getDisplayHeight()
     const n = Math.min(24, Math.max(3, Math.ceil(duration)))
-    const sink = new CanvasSink(video, { height: 96, poolSize: 1 })
+    const sink = new CanvasSink(video, { height: 96, poolSize: 1, alpha })
     const first = await video.getFirstTimestamp()
     const times = Array.from({ length: n }, (_, i) => first + ((i + 0.5) * (duration - first)) / n)
     for await (const f of sink.canvasesAtTimestamps(times)) {
       if (f) base.strip.push((f.canvas as HTMLCanvasElement).toDataURL('image/jpeg', 0.6))
     }
-    return { ...base, kind: 'video', width, height }
+    return { ...base, kind: 'video', width, height, alpha }
   } finally {
     input.dispose()
   }

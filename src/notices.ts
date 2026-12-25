@@ -3,7 +3,7 @@ import { usePrefs } from './prefs'
 
 /** Geliştiricinin duyuruları depodaki `bildirim/bildirimler.json` dosyasından okunur. Uygulama kimin okuduğunu bilmez. */
 const URL_LIST = 'https://raw.githubusercontent.com/elcrezoo/makara/main/bildirim/bildirimler.json'
-const EVERY = 2 * 3600_000
+const EVERY = 15 * 60_000
 export type Notice = { id: string; baslik: string; metin: string; tarih: string; baglanti?: string; bitis?: string }
 type Seen = { since: number; told: string[]; read: string[] }
 

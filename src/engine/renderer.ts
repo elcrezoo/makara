@@ -1,5 +1,6 @@
 import type { Geometry, Look } from '../model'
 import { orientedSize } from './geometry'
+import { CUBE, bakeGrade } from './grade'
 import { resolveLook } from './looks'
 
 const VERT = `#version 300 es
@@ -7,12 +8,13 @@ in vec2 p; out vec2 uv;
 void main(){ uv = vec2(p.x*.5+.5, .5-p.y*.5); gl_Position = vec4(p,0.,1.); }`
 
 const FRAG = `#version 300 es
-precision highp float;
+precision highp float; precision highp sampler3D;
 in vec2 uv; out vec4 color;
 uniform sampler2D src;
 uniform vec4 crop; uniform vec2 oriented; uniform int quarter; uniform vec2 flip; uniform float angle;
 uniform vec2 texel; uniform vec2 outSize; uniform float seed;
 uniform float exposure, contrast, highlights, shadows, saturation, warmth, tint, fade, sharpen, vignette, grain, mono;
+uniform sampler3D cube; uniform float graded;
 uniform vec3 shadowTint, highlightTint;
 const vec3 LUMA = vec3(.2126,.7152,.0722);
 
@@ -52,6 +54,7 @@ void main(){
   l = clamp(l,0.,1.);
   c += shadowTint*(1.-smoothstep(0.,.7,l)) + highlightTint*smoothstep(.3,1.,l);
   c = mix(c, c*.78+.15, fade);
+  if(graded>.5) c = texture(cube, clamp(c,0.,1.)*(32./33.)+.5/33.).rgb;
   vec2 v = (uv-.5)*2.;
   float d = smoothstep(.35, 1.5, length(v));
   c = vignette>0. ? c*(1.-d*vignette*.95) : c+(1.-c)*d*(-vignette)*.95;
@@ -63,7 +66,7 @@ export type Source = TexImageSource
 
 const UNIFORMS = ['crop', 'oriented', 'quarter', 'flip', 'angle', 'texel', 'outSize', 'seed', 'exposure', 'contrast',
   'highlights', 'shadows', 'saturation', 'warmth', 'tint', 'fade', 'sharpen', 'vignette', 'grain', 'mono',
-  'shadowTint', 'highlightTint'] as const
+  'shadowTint', 'highlightTint', 'cube', 'graded'] as const
 
 /** Renk, kırpma ve döndürme işlemlerini ekran kartında yapar. Önizleme ve dışa aktarma aynı kodu kullanır. */
 export class Renderer {
@@ -72,6 +75,7 @@ export class Renderer {
   private gl: WebGL2RenderingContext
   private loc = {} as Record<(typeof UNIFORMS)[number], WebGLUniformLocation | null>
   private uploaded: Source | null = null
+  private cubes = new Map<Float32Array, WebGLTexture>()
 
   constructor() {
     const gl = this.canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: false })
@@ -105,7 +109,33 @@ export class Renderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
     for (const u of UNIFORMS) this.loc[u] = gl.getUniformLocation(prog, u)
+    gl.uniform1i(this.loc.cube, 1)
     this.uploaded = null
+    this.cubes.clear()
+  }
+
+  /** Renk küpünü ikinci doku yuvasına bağlar. Son kullanılan birkaçı ekran kartında tutulur. */
+  private bindCube(data: Float32Array) {
+    const { gl, cubes } = this
+    gl.activeTexture(gl.TEXTURE1)
+    let t = cubes.get(data)
+    if (t) {
+      cubes.delete(data)
+      gl.bindTexture(gl.TEXTURE_3D, t)
+    } else {
+      t = gl.createTexture()!
+      gl.bindTexture(gl.TEXTURE_3D, t)
+      for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, k, gl.CLAMP_TO_EDGE)
+      for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_3D, k, gl.LINEAR)
+      gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA16F, CUBE, CUBE, CUBE, 0, gl.RGBA, gl.FLOAT, data)
+    }
+    cubes.set(data, t)
+    if (cubes.size > 8) {
+      const [old, tex] = cubes.entries().next().value!
+      gl.deleteTexture(tex)
+      cubes.delete(old)
+    }
+    gl.activeTexture(gl.TEXTURE0)
   }
 
   render(source: Source, sw: number, sh: number, W: number, H: number, g: Geometry, look: Look, seed = 0): HTMLCanvasElement {
@@ -139,6 +169,8 @@ export class Renderer {
     gl.uniform1f(loc.mono, mono)
     gl.uniform3fv(loc.shadowTint, shadowTint)
     gl.uniform3fv(loc.highlightTint, highlightTint)
+    gl.uniform1f(loc.graded, look.grade ? 1 : 0)
+    if (look.grade) this.bindCube(bakeGrade(look.grade))
     gl.clearColor(0, 0, 0, 0)
     gl.clear(gl.COLOR_BUFFER_BIT)
     gl.drawArrays(gl.TRIANGLES, 0, 3)

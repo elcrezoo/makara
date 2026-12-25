@@ -4,6 +4,7 @@ import type { Media } from '../engine/media'
 import { NO_ADJUST, newGeometry, type Adjust, type Look, type PhotoDoc } from '../model'
 import { editPhoto } from '../store'
 import { Choice, Slider } from './controls'
+import { GradePanel } from './GradePanel'
 import { useCropAspect } from './cropAspect'
 
 type LookEdit = (key: string | null, fn: (l: Look) => void) => void
@@ -15,13 +16,14 @@ const ADJUSTS: [keyof Adjust, string, number][] = [
 ]
 
 export function AdjustPanel({ look, onChange, onAll }: { look: Look; onChange: LookEdit; onAll?: () => void }) {
-  const touched = Object.values(look.adjust).some((v) => v !== 0)
+  const touched = !!look.grade || Object.values(look.adjust).some((v) => v !== 0)
   return (
     <>
       {ADJUSTS.map(([k, label, min]) => (
         <Slider key={k} label={label} value={look.adjust[k]} min={min} max={100} onChange={(v) => onChange(k, (l) => { l.adjust[k] = v })} />
       ))}
-      <button className="btn wide" disabled={!touched} onClick={() => onChange(null, (l) => { l.adjust = { ...NO_ADJUST } })}>Ayarları sıfırla</button>
+      <GradePanel look={look} onChange={onChange} />
+      <button className="btn wide" disabled={!touched} onClick={() => onChange(null, (l) => { l.adjust = { ...NO_ADJUST }; delete l.grade })}>Ayarları sıfırla</button>
       {onAll && <button className="btn wide" onClick={onAll}>Bu görünümü tüm kliplere uygula</button>}
     </>
   )

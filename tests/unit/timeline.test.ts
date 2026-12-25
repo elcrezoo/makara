@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { healOffset } from '../../src/engine/heal'
+import { bakeGrade, curveTable, parseCube } from '../../src/engine/grade'
+import { follow, patch, thinKeys, type Gray } from '../../src/engine/track'
 import { toLines } from '../../src/ai'
 import { findBeats } from '../../src/engine/listen'
 import { addKey, removeKey, setKeyed, splitKeys, valueAt } from '../../src/keys'
-import { newAudio, newClip, newOverlay, newVideo, upgradeDoc, type Doc } from '../../src/model'
+import { newAudio, newClip, newGrade, newOverlay, newVideo, upgradeDoc, type Doc } from '../../src/model'
 import {
   DUCK_RATE, clipAt, clipLength, clipsAt, cutSilence, duckCurve, fitToBeats, formatTime, gainAt, moveClip, overlayEnd, parseSubtitles, place, sounds, sourceTime, splitAt, splitItem, trimClip, trimItem, videoLength,
 } from '../../src/timeline'
@@ -182,5 +185,49 @@ describe('sessizlik ve kısılma', () => {
     expect([at(1), at(3.5), at(4.3), at(8)]).toEqual([0, 1, 1, 0])
     expect(at(5.15)).toBeGreaterThan(0)
     expect(at(5.15)).toBeLessThan(1)
+  })
+})
+
+describe('renk, rötuş ve takip', () => {
+  const at = (c: Float32Array, r: number, g: number, b: number) => [...c.slice((b * 33 * 33 + g * 33 + r) * 4, (b * 33 * 33 + g * 33 + r) * 4 + 3)]
+  it('ayar yapılmamış renk küpü rengi değiştirmez', () => {
+    at(bakeGrade(newGrade()), 8, 16, 30).forEach((v, i) => expect(v).toBeCloseTo([8, 16, 30][i] / 32, 3))
+  })
+  it('yalnız seçilen rengi soldurur', () => {
+    const g = newGrade()
+    g.hsl.red = [0, -100, 0]
+    const red = at(bakeGrade(g), 32, 0, 0)
+    expect(red[0] - red[1]).toBeLessThan(0.02)
+    expect(at(bakeGrade(g), 0, 0, 32)[2]).toBeCloseTo(1, 2)
+  })
+  it('eğri noktalardan geçer ve taşmaz', () => {
+    const t = curveTable([[0, 0], [0.5, 0.9], [1, 1]])
+    expect(t[128]).toBeCloseTo(0.9, 1)
+    expect(Math.max(...t)).toBeLessThanOrEqual(1)
+    for (let i = 1; i < 256; i++) expect(t[i]).toBeGreaterThanOrEqual(t[i - 1] - 1e-6)
+  })
+  it('.cube dosyasını okur ve uygular', () => {
+    const rows = [0, 1].flatMap((b) => [0, 1].flatMap((g) => [0, 1].map((r) => `${1 - r} ${1 - g} ${1 - b}`)))
+    const lut = parseCube(`TITLE "ters"\nLUT_3D_SIZE 2\n${rows.join('\n')}`, 'ters.cube')
+    expect(lut).toMatchObject({ name: 'ters', size: 2 })
+    at(bakeGrade({ ...newGrade(), lut }), 32, 0, 16).forEach((v, i) => expect(v).toBeCloseTo([0, 1, 0.5][i], 2))
+    expect(() => parseCube('merhaba', 'x.cube')).toThrow()
+  })
+  it('lekenin yerine aynı desenin devamını bulur', () => {
+    const W = 90
+    const data = new Uint8ClampedArray(W * W * 4)
+    for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) data.fill(x < 45 ? 60 : 200, (y * W + x) * 4, (y * W + x) * 4 + 3)
+    const inside = new Uint8Array(W * W)
+    for (let y = 40; y < 50; y++) for (let x = 40; x < 50; x++) inside[y * W + x] = 1
+    const [dx, dy] = healOffset({ data, width: W, height: W }, inside)!
+    expect(Math.abs(dx)).toBeLessThanOrEqual(1)
+    expect(Math.abs(dy)).toBeGreaterThan(10)
+  })
+  it('kayan deseni izler, düz giden harekette iki kare bırakır', () => {
+    const scene = (ox: number): Gray => ({ width: 80, height: 80, data: Float32Array.from({ length: 6400 }, (_, i) => { const x = (i % 80) - ox; const y = Math.floor(i / 80) - 40; return Math.hypot(x, y) < 9 ? 120 + 100 * Math.sin(x) * Math.cos(y * 0.7) : 40 }) })
+    const want = patch(scene(20), 20, 40, 10)
+    expect(follow(scene(31), want, 10, 20, 40, 16)).toMatchObject({ x: 31, y: 40 })
+    const keys = Array.from({ length: 20 }, (_, i) => ({ t: i / 10, ease: 'linear' as const, v: { x: i / 20, y: 0.5 } }))
+    expect(thinKeys(keys)).toHaveLength(2)
   })
 })

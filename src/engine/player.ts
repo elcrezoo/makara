@@ -1,4 +1,4 @@
-import type { Clip, Overlay, VideoDoc } from '../model'
+import type { Clip, Eq, Overlay, VideoDoc } from '../model'
 import { DUCK_RATE, duckCurve, gainAt, localTime, overlayEnd, place, sounds, videoLength, type Sound } from '../timeline'
 import { drawFrame } from './compose'
 import { PEAKS, peaksNow } from './listen'
@@ -20,15 +20,16 @@ type Slot = { el: HTMLMediaElement; url: string; route?: Route }
 
 let audio: AudioContext | null = null
 /** Ses yükseltme veya ses efekti gerektiğinde öğenin sesi ses düğümlerinden geçirilir. */
-function route(slot: Slot, id: string): Route {
+function route(slot: Slot, id: string, eq?: Eq): Route {
+  const key = `${id} ${eq ?? ''}`
   audio ??= new AudioContext()
   if (audio.state === 'suspended') void audio.resume()
   const r = (slot.route ??= { voice: '', gain: audio.createGain(), source: audio.createMediaElementSource(slot.el), chain: [] })
-  if (r.voice === id) return r
+  if (r.voice === key) return r
   r.source.disconnect()
   for (const n of r.chain) n.disconnect()
-  const fx = voice(audio, id)
-  r.voice = id
+  const fx = voice(audio, id, eq)
+  r.voice = key
   r.chain = fx ? [fx.input, fx.output] : []
   if (fx) {
     r.source.connect(fx.input)
@@ -184,8 +185,8 @@ export class Player {
       const off = Math.abs(el.currentTime - want)
       const slot = this.els.get(s.id)!
       const gain = Math.max(0, gainAt(s, this.t)) * (1 - s.duck * others)
-      if (slot.route || s.volume > 1 || s.voice !== 'none') {
-        route(slot, s.voice).gain.gain.value = gain
+      if (slot.route || s.volume > 1 || s.voice !== 'none' || s.eq?.some((v) => v)) {
+        route(slot, s.voice, s.eq).gain.gain.value = gain
         el.volume = 1
       } else el.volume = Math.min(1, gain)
       if (this.playing && inside) {

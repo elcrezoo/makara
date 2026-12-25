@@ -15,6 +15,16 @@ const EPS = 0.02
 
 const EASE: Record<Ease, (x: number) => number> = {
   linear: (x) => x, in: (x) => x ** 3, out: (x) => 1 - (1 - x) ** 3, smooth: (x) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2),
+  hold: (x) => (x < 1 ? 0 : 1),
+  back: (x) => 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2,
+  elastic: (x) => (x <= 0 || x >= 1 ? x : 2 ** (-10 * x) * Math.sin((x * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1),
+  bounce: (x) => {
+    const n = 7.5625
+    if (x < 1 / 2.75) return n * x * x
+    if (x < 2 / 2.75) return n * (x - 1.5 / 2.75) ** 2 + 0.75
+    if (x < 2.5 / 2.75) return n * (x - 2.25 / 2.75) ** 2 + 0.9375
+    return n * (x - 2.625 / 2.75) ** 2 + 0.984375
+  },
 }
 
 /** Öğenin, kendi başından `at` saniye sonraki hali. */
@@ -34,7 +44,7 @@ export function valueAt<T extends Keyed>(item: T, at: number): T {
 
 export const keyAt = (item: Keyed, at: number) => item.keys.find((k) => Math.abs(k.t - at) < EPS)
 
-const snapshot = (item: Keyed) => Object.fromEntries(KEYED[kindOfItem(item)].map((k) => [k, (item as unknown as Record<string, number>)[k]]))
+export const snapshot = (item: Keyed) => Object.fromEntries(KEYED[kindOfItem(item)].map((k) => [k, (item as unknown as Record<string, number>)[k]]))
 
 /** Alanları değiştirir. Öğede anahtar kare varsa değişiklik o andaki kareye yazılır. */
 export function setKeyed(item: Keyed, at: number, props: Record<string, number>) {

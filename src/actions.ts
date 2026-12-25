@@ -1,14 +1,16 @@
 import { create } from 'zustand'
 import { ask, toLines, type Word } from './ai'
-import { grabFrame, mixAudio, reverseVideo } from './engine/exportVideo'
+import { eachFrame, grabFrame, mixAudio, reverseVideo, videoExportSize } from './engine/exportVideo'
 import { PEAKS, beatsOf, peaksOf } from './engine/listen'
 import { SOUNDS, soundFile, wav } from './engine/sounds'
+import { follow, patch, thinKeys, toGray } from './engine/track'
+import { lengthOfItem, snapshot, valueAt, type Keyed } from './keys'
 import { applyStyle } from './engine/textStyles'
 import { qrFile } from './qr'
 import { SHAPES, shapeFile } from './shapes'
-import { newAudio, newClip, newText, uid, type AudioItem, type Border, type Clip, type Overlay, type TextLayer } from './model'
-import { addOverlay, edit, editAudio, editClip, editOverlay, editPhoto, editText, editVideo, findItem, importBlob, textsOf, useStore } from './store'
-import { clipAt, clipLength, fitToBeats, localTime, place, splitAt, videoLength, rampClip, cutSilence } from './timeline'
+import { ASPECT_SIZE, type Key, newAudio, newClip, newText, uid, type AudioItem, type Border, type Clip, type Overlay, type TextLayer } from './model'
+import { addOverlay, edit, editAudio, editClip, editOverlay, editPhoto, editText, editVideo, importLottie, layersOf, findItem, importBlob, textsOf, useStore } from './store'
+import { clipAt, clipLength, fitToBeats, localTime, place, splitAt, videoLength, rampClip, cutSilence, formatTime } from './timeline'
 
 /** Arayüzdeki araçların belge üzerindeki işleri. */
 const get = useStore.getState
@@ -19,6 +21,7 @@ const fail = (e: unknown) => set({ error: e instanceof Error ? e.message : Strin
 export function target(): Clip | Overlay | null {
   const { doc, itemId, time } = get()
   const v = doc.video
+  if (doc.mode === 'photo') return layersOf(doc).find((o) => o.id === itemId) ?? null
   if (doc.mode !== 'video' || !v) return null
   const picked = findItem(v, itemId)
   if (picked && 'look' in picked) return picked
@@ -40,7 +43,7 @@ export function setEffect(key: string | null, id: string, amount: number | null)
     else if (had) had.amount = amount
     else o.effects.push({ id, amount })
   }
-  if (get().doc.mode === 'photo') editPhoto(key, change)
+  if (get().doc.mode === 'photo' && !target()) editPhoto(key, change)
   else editTarget(key, change)
 }
 
@@ -174,6 +177,90 @@ export async function addShape(id: string, color: string) {
   if (!m) return
   const o = addOverlay(m)
   editOverlay(null, o, (x) => { x.scale = 0.35; x.enter = 'pop'; x.out = 3 })
+}
+
+/** Altındaki bütün görüntünün rengini ve efektini değiştiren katman. */
+export async function addAdjust() {
+  const name = 'Ayar katmanı.png'
+  const { time, doc } = get()
+  const m = Object.values(get().media).find((x) => x.name === name) ?? (await importBlob(name, await solidFile()))
+  if (!m) return
+  const [w, h] = doc.video && doc.mode === 'video' ? ASPECT_SIZE[doc.video.aspect] : [1, 4]
+  editOverlay(null, addOverlay(m), (x) => {
+    x.scale = Math.max(w, h) / Math.min(w, h)
+    x.blend = 'adjust'
+    x.out = doc.mode === 'video' ? Math.max(1, videoLength(doc.video!) - time) : 3
+  })
+  set({ tab: 'color' })
+}
+const solidFile = async () => {
+  const c = new OffscreenCanvas(64, 64)
+  const ctx = c.getContext('2d')!
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(0, 0, 64, 64)
+  return c.convertToBlob({ type: 'image/png' })
+}
+
+/** Hareketli çıkartma: ilk kullanımda saydam videoya çevrilir. */
+export async function addMoving(code: string, name: string) {
+  const file = `Hareketli ${name}.webm`
+  const m = Object.values(get().media).find((x) => x.name === file)
+    ?? (await importLottie(`Hareketli ${name}`, await (await fetch(`${import.meta.env.BASE_URL}hareketli/${code}.json`)).text(), 4, 540))
+  if (m) editOverlay(null, addOverlay(m), (x) => { x.scale = 0.35; x.enter = 'pop' })
+}
+
+/** Seçili katmanı veya yazıyı, altındaki nesnenin peşinden götürür. */
+export async function trackItem(id: string) {
+  const { doc, media, time } = get()
+  const v = doc.video!
+  const item = v.overlays.find((x) => x.id === id) ?? v.texts.find((x) => x.id === id)
+  if (!item) return
+  const from = Math.max(item.start, Math.min(time, item.start + lengthOfItem(item) - 0.1))
+  const p = clipAt(v.clips, from)
+  const end = Math.min(p?.end ?? 0, item.start + lengthOfItem(item))
+  if (!p || end - from < 0.2) return set({ error: 'Takip için altında video olan bir yere git.' })
+  const now = valueAt(item, from - item.start)
+  const FPS = 15
+  const canvas = document.createElement('canvas')
+  ;[canvas.width, canvas.height] = videoExportSize(v, 320)
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+  const { width: W, height: H } = canvas
+  const label = 'Hareket takip ediliyor'
+  onProgress(0, label)
+  const keys: Key[] = []
+  const stop = new AbortController()
+  try {
+    const only = { ...v, clips: [{ ...p.clip, transition: { ...p.clip.transition, kind: 'none' } }], overlays: [], texts: [], audio: [], frame: null, bar: null }
+    const r = 14
+    let at = { x: now.x * W, y: now.y * H }
+    let want: Float32Array | null = null
+    await eachFrame(ctx, only, media, { fps: FPS, signal: stop.signal, onProgress: (q) => onProgress(q, label) }, (t) => {
+      const real = p.start + t
+      if (real < from - 0.5 / FPS) return
+      if (real > end) return stop.abort()
+      const g = toGray(ctx.getImageData(0, 0, W, H))
+      if (!want) want = patch(g, at.x, at.y, r)
+      else {
+        const hit = follow(g, want, r, at.x, at.y, 22)
+        // Nesne kadrajdan çıktı veya önü kapandı: son bilinen yerde durulur.
+        if (hit.score < 0.45) return stop.abort()
+        at = hit
+        const seen = patch(g, at.x, at.y, r)
+        want = want.map((q, i) => q * 0.9 + seen[i] * 0.1)
+      }
+      keys.push({ t: Math.max(0, real - item.start), ease: 'linear', v: { ...snapshot(now), x: at.x / W, y: at.y / H } })
+    }).catch((e) => { if (!stop.signal.aborted) throw e })
+    if (keys.length < 3) return set({ error: 'Bu nokta takip edilemedi. Katmanı, kenarı veya deseni belirgin bir yerin üstüne koy.' })
+    const thin = thinKeys(keys)
+    const change = (x: Keyed) => { x.keys = [...x.keys.filter((k) => k.t < thin[0].t - 0.02), ...thin] }
+    if ('text' in item) editText(null, id, change)
+    else editOverlay(null, id, change)
+    if (stop.signal.aborted && item.start + keys.at(-1)!.t < end - 0.3) set({ error: `Nesne ${formatTime(item.start + keys.at(-1)!.t)} anında kayboldu. Takip oraya kadar yapıldı.` })
+  } catch (e) {
+    fail(e)
+  } finally {
+    set({ job: null })
+  }
 }
 
 /** Altındaki görüntüyü gizleyen alan: yüz, plaka veya adres için. */
@@ -337,7 +424,7 @@ export async function autoCaptions(model: string, language: string | null, sourc
 export async function removeBackground() {
   const { doc, media } = get()
   const item = target()
-  const id = doc.mode === 'photo' ? doc.photo?.mediaId : item?.mediaId
+  const id = item?.mediaId ?? doc.photo?.mediaId
   const m = id ? media[id] : undefined
   if (!m?.bitmap) return
   onProgress(0, 'Fotoğraf hazırlanıyor')
@@ -346,7 +433,7 @@ export async function removeBackground() {
     const r = (await ask({ kind: 'cutout', image }, [image], onProgress)) as { image: Blob }
     const cut = await importBlob(`${m.name.replace(/\.[^.]+$/, '')} arkasız.png`, r.image)
     if (!cut) return
-    if (doc.mode === 'photo') editPhoto(null, (p) => { p.mediaId = cut.id })
+    if (doc.mode === 'photo' && !item) editPhoto(null, (p) => { p.original = p.mediaId; p.mediaId = cut.id })
     else if (item && isOverlay(item)) editOverlay(null, item.id, (o) => { o.mediaId = cut.id })
     else if (item) editClip(null, item.id, (c) => { c.mediaId = cut.id })
   } catch (e) {
@@ -382,10 +469,11 @@ export function overlayToClip(id: string) {
   })
 }
 /** Katmanın üst üste gelme sırasını değiştirir. */
-export const reorderOverlay = (id: string, d: 1 | -1) => editVideo(null, (v) => {
-  const i = v.overlays.findIndex((o) => o.id === id)
+export const reorderOverlay = (id: string, d: 1 | -1) => edit(null, (doc) => {
+  const l = layersOf(doc)
+  const i = l.findIndex((o) => o.id === id)
   const j = i + d
-  if (i >= 0 && j >= 0 && j < v.overlays.length) [v.overlays[i], v.overlays[j]] = [v.overlays[j], v.overlays[i]]
+  if (i >= 0 && j >= 0 && j < l.length) [l[i], l[j]] = [l[j], l[i]]
 })
 /** Klibin sesini ayrı bir ses öğesi yapar; klip sessizleşir. */
 export function detachAudio(id: string) {

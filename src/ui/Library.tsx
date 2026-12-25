@@ -1,6 +1,6 @@
-import { AudioLines, Brush, EyeOff, Undo2, Captions, CirclePlay, Clapperboard, Crop, Film, Frame, Layers, Mic, Music2, Plus, QrCode, Sparkles, Square, Sticker, Type, Wand2, Blend } from 'lucide-react'
+import { AudioLines, SlidersHorizontal, Brush, EyeOff, Undo2, Captions, CirclePlay, Clapperboard, Crop, Film, Frame, Layers, Mic, Music2, Plus, QrCode, Sparkles, Square, Sticker, Type, Wand2, Blend } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { addHider, addQr, addShape, addSound, addSticker, addStyledText, cutClip, record, setEffect, setFrame, setTransition, target, transitionEverywhere, type Recording } from '../actions'
+import { addAdjust, addHider, addMoving, addQr, addShape, addSound, addSticker, addStyledText, cutClip, record, setEffect, setFrame, setTransition, target, transitionEverywhere, type Recording } from '../actions'
 import { FRAMES, drawBorder } from '../engine/frames'
 import { fx } from '../engine/fx'
 import { EFFECTS, TRANSITIONS } from '../engine/glsl'
@@ -9,10 +9,10 @@ import { SOUNDS, soundFile } from '../engine/sounds'
 import { drawText, loadFonts } from '../engine/text'
 import { TEXT_STYLES, applyStyle } from '../engine/textStyles'
 import { newText, type Bar, type Border, type Effect, type Look, type PhotoDoc, type VideoDoc } from '../model'
-import { addClips, addOverlay, addToVideo, editClip, editPhoto, editVideo, useStore, type Lib } from '../store'
+import { addClips, addOverlay, addOverlayFiles, addToVideo, editClip, editPhoto, editVideo, useStore, type Lib } from '../store'
 import { formatTime } from '../timeline'
 import { editTarget } from '../actions'
-import { SHAPES, STICKERS, shapeUrl } from '../shapes'
+import { MOVING, SHAPES, STICKERS, shapeUrl } from '../shapes'
 import { CaptionDialog } from './CaptionDialog'
 import { ContactSheet, Mark } from './ContactSheet'
 import { Choice, FileButton, Slider, Swatches } from './controls'
@@ -23,10 +23,10 @@ import { SceneGallery } from './ScenePanel'
 
 const LIBS: Record<Lib, [string, typeof Crop]> = {
   media: ['Medya', Film], audio: ['Ses', Music2], text: ['Yazı', Type], sticker: ['Çıkartma', Sticker], effect: ['Efekt', Wand2],
-  transition: ['Geçiş', Blend], filter: ['Filtre', Sparkles], frame: ['Çerçeve', Frame], scene: ['Sahne', Clapperboard], crop: ['Kırp', Crop], draw: ['Çizim', Brush],
+  transition: ['Geçiş', Blend], filter: ['Filtre', Sparkles], frame: ['Çerçeve', Frame], scene: ['Sahne', Clapperboard], crop: ['Kırp', Crop], draw: ['Rötuş', Brush], layer: ['Katman', Layers],
 }
 const VIDEO: Lib[] = ['media', 'audio', 'text', 'sticker', 'frame', 'effect', 'transition', 'filter', ...(window.desktop ? ['scene' as const] : [])]
-const PHOTO: Lib[] = ['filter', 'effect', 'crop', 'frame', 'text', 'draw', 'sticker']
+const PHOTO: Lib[] = ['filter', 'effect', 'crop', 'layer', 'draw', 'text', 'frame', 'sticker']
 
 export function Library() {
   const { doc, lib, media } = useStore()
@@ -51,6 +51,7 @@ export function Library() {
         {active === 'transition' && <TransitionLib video={v!} />}
         {active === 'filter' && <FilterLib />}
         {active === 'scene' && <SceneGallery video={v!} />}
+        {active === 'layer' && <LayerLib photo={doc.photo!} />}
         {active === 'draw' && <DrawLib photo={doc.photo!} />}
         {active === 'crop' && <CropPanel photo={doc.photo!} media={media[doc.photo!.mediaId]} />}
       </div>
@@ -62,7 +63,7 @@ function MediaLib({ media }: { media: Record<string, Media> }) {
   const list = Object.values(media).filter((m) => !m.sceneKey)
   return (
     <>
-      <FileButton accept="video/*,image/*,audio/*,.srt,.vtt" multiple className="btn wide" onFiles={(f) => void addToVideo(f)}><Plus />Dosya ekle</FileButton>
+      <FileButton accept="video/*,image/*,audio/*,.srt,.vtt,.json" multiple className="btn wide" onFiles={(f) => void addToVideo(f)}><Plus />Dosya ekle</FileButton>
       {!list.length && <p className="hint">Eklediğin video, fotoğraf ve sesler burada durur. Dosyaları pencereye sürükleyebilirsin.</p>}
       <ul className="media">
         {list.map((m) => (
@@ -153,6 +154,19 @@ export function useStyleFonts() {
   return n
 }
 
+function MovingStickers() {
+  const job = useStore((s) => !!s.job)
+  return (
+    <>
+      <div className="emoji">
+        {MOVING.map(([code, icon, name]) => <button key={code} disabled={job} onClick={() => void addMoving(code, name)} aria-label={`Hareketli ${name} ekle`} title={name}>{icon}</button>)}
+      </div>
+      <FileButton accept=".json" multiple className="btn wide" onFiles={(f) => void addOverlayFiles(f)}><Plus />After Effects animasyonu (Lottie)</FileButton>
+      <p className="hint">Hareketli çıkartmalar: Google Noto Animated Emoji, CC BY 4.0.</p>
+    </>
+  )
+}
+
 function StickerLib({ video }: { video: boolean }) {
   const [color, setColor] = useState('#d6281f')
   const [link, setLink] = useState('')
@@ -160,6 +174,8 @@ function StickerLib({ video }: { video: boolean }) {
     <>
       {video && (
         <>
+          <h3>Hareketli</h3>
+          <MovingStickers />
           <form className="row" onSubmit={(e) => { e.preventDefault(); if (link.trim()) void addQr(link.trim()).then(() => setLink('')) }}>
             <input type="text" aria-label="QR kodun bağlantısı veya metni" placeholder="QR kod için bağlantı" value={link} onChange={(e) => setLink(e.target.value)} />
             <button className="btn" disabled={!link.trim()}><QrCode />Ekle</button>
@@ -170,13 +186,13 @@ function StickerLib({ video }: { video: boolean }) {
             <button className="btn" onClick={() => void addHider('kutu', 'pixel')}><EyeOff />Mozaik kutu</button>
           </div>
           <p className="hint">Alanı gizlenecek yerin üstüne taşı. Yer değiştiriyorsa anahtar karelerle peşinden götür.</p>
-          <h3>Şekiller</h3>
-          <Swatches value={color} onPick={setColor} onDrag={setColor} label="Şekil rengi" />
-          <div className="tiles four" role="group" aria-label="Şekiller">
-            {SHAPES.map((s) => <button key={s.id} onClick={() => void addShape(s.id, color)} aria-label={`${s.name} ekle`} title={s.name}><img src={shapeUrl(s.id, color)} alt="" draggable={false} /></button>)}
-          </div>
         </>
       )}
+      <h3>Şekiller</h3>
+      <Swatches value={color} onPick={setColor} onDrag={setColor} label="Şekil rengi" />
+      <div className="tiles four" role="group" aria-label="Şekiller">
+        {SHAPES.map((s) => <button key={s.id} onClick={() => void addShape(s.id, color)} aria-label={`${s.name} ekle`} title={s.name}><img src={shapeUrl(s.id, color)} alt="" draggable={false} /></button>)}
+      </div>
       {STICKERS.map(([name, all]) => (
         <div key={name}>
           <h3>{name}</h3>
@@ -189,23 +205,49 @@ function StickerLib({ video }: { video: boolean }) {
   )
 }
 
+function LayerLib({ photo }: { photo: PhotoDoc }) {
+  const { media, itemId } = useStore()
+  return (
+    <>
+      <FileButton accept="image/*" multiple className="btn wide" onFiles={(f) => void addOverlayFiles(f)}><Plus />Fotoğrafı katman yap</FileButton>
+      <button className="btn wide" onClick={() => void addAdjust()}><SlidersHorizontal />Ayar katmanı ekle</button>
+      {!photo.layers.length && <p className="hint">Katmanlar üst üste durur; her birinin karışımı, maskesi, rengi ve saydamlığı ayrıdır. Ayar katmanı altındaki her şeyin rengini değiştirir.</p>}
+      <ul className="layers">
+        {[...photo.layers].reverse().map((o) => (
+          <li key={o.id}>
+            <button aria-pressed={o.id === itemId} onClick={() => useStore.setState({ itemId: o.id, textId: null })}>
+              <img src={media[o.mediaId]?.strip[0]} alt="" draggable={false} /><span>{media[o.mediaId]?.name.replace(/\.[^.]+$/, '')}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
 function DrawLib({ photo }: { photo: PhotoDoc }) {
-  const { kind, color, size } = useBrush()
+  const { kind, color, size, source } = useBrush()
+  const fix = kind === 'heal' || kind === 'clone'
   const n = photo.strokes.length
   return (
     <>
       <Choice
-        label="Kalem" value={kind} onChange={(v) => useBrush.setState({ kind: v })}
+        label="Düzeltme" value={kind} onChange={(v) => useBrush.setState({ kind: v })}
+        options={[{ value: 'heal', label: 'Leke sil' }, { value: 'clone', label: 'Klonla' }]}
+      />
+      <Choice
+        label="Çizim" value={kind} onChange={(v) => useBrush.setState({ kind: v })}
         options={[{ value: 'pen', label: 'Kalem' }, { value: 'marker', label: 'Fosforlu' }, { value: 'neon', label: 'Neon' }, { value: 'pixel', label: 'Mozaik' }]}
       />
-      {kind === 'pixel' ? <p className="hint">Yüz, plaka veya adresin üstünü boya, altındaki okunmaz olur.</p>
+      {fix ? <p className="hint">{kind === 'heal' ? 'Lekenin, sivilcenin veya telin üstünü boya. Yerine çevresindeki benzer doku gelir.' : source ? 'Kaynak seçildi, şimdi boya. Yeni kaynak için Alt tuşuyla tıkla.' : 'Önce Alt tuşuna basıp kopyalanacak yere tıkla, sonra boya.'}</p>
+        : kind === 'pixel' ? <p className="hint">Yüz, plaka veya adresin üstünü boya, altındaki okunmaz olur.</p>
         : <Swatches label="Kalem rengi" value={color} onPick={(v) => useBrush.setState({ color: v })} onDrag={(v) => useBrush.setState({ color: v })} />}
       <Slider label="Kalınlık" value={size} min={2} max={150} reset={14} onChange={(v) => useBrush.setState({ size: v })} />
-      <p className="hint">Fotoğrafın üstünde basılı tutup çiz.</p>
+      {!fix && <p className="hint">Fotoğrafın üstünde basılı tutup çiz.</p>}
       {n > 0 && (
         <div className="row">
-          <button className="btn" onClick={() => editPhoto(null, (p) => { p.strokes.pop() })}><Undo2 />Son çizgiyi sil</button>
-          <button className="btn" onClick={() => editPhoto(null, (p) => { p.strokes = [] })}>Çizimi temizle</button>
+          <button className="btn" onClick={() => editPhoto(null, (p) => { p.strokes.pop() })}><Undo2 />Sonuncuyu sil</button>
+          <button className="btn" onClick={() => editPhoto(null, (p) => { p.strokes = [] })}>Hepsini temizle</button>
         </div>
       )}
     </>
@@ -267,16 +309,17 @@ function EffectLib() {
   // Seçim değişince yeniden okunur.
   useStore((s) => s.itemId)
   const under = useStore(() => (doc.mode === 'video' ? target()?.id : null))
-  const item = doc.mode === 'photo' ? doc.photo : target()
+  const item = target() ?? (doc.mode === 'photo' ? doc.photo : null)
   const [thumb] = useThumbs([item?.mediaId])
   if (!item) return <p className="hint">Önce videoya bir klip ekle.</p>
   const on = (id: string): Effect | undefined => item.effects.find((e) => e.id === id)
   return (
     <div key={under} className="stack">
+      {doc.mode === 'video' && <button className="btn wide" title="Altındaki bütün kliplere birden uygulanan renk ve efekt" onClick={() => void addAdjust()}><SlidersHorizontal />Ayar katmanı ekle</button>}
       {item.effects.map((e) => (
         <Slider key={e.id} label={EFFECTS.find((x) => x.id === e.id)?.name ?? e.id} value={e.amount} min={0} max={100} reset={60} format={(v) => `%${v}`} onChange={(v) => setEffect(`fx-${e.id}`, e.id, v)} />
       ))}
-      {item.effects.length > 0 && <button className="btn wide" onClick={() => (doc.mode === 'photo' ? editPhoto(null, (p) => { p.effects = [] }) : editTarget(null, (c) => { c.effects = [] }))}>Efektleri kaldır</button>}
+      {item.effects.length > 0 && <button className="btn wide" onClick={() => (doc.mode === 'photo' && !target() ? editPhoto(null, (p) => { p.effects = [] }) : editTarget(null, (c) => { c.effects = [] }))}>Efektleri kaldır</button>}
       {groups(EFFECTS).map(([g, list]) => (
         <div key={g}>
           <h3>{g}</h3>
@@ -341,10 +384,10 @@ function FilterLib() {
   const { doc, media } = useStore()
   useStore((s) => s.itemId)
   useStore(() => (doc.mode === 'video' ? target()?.id : null))
-  const item = doc.mode === 'photo' ? doc.photo : target()
+  const item = target() ?? (doc.mode === 'photo' ? doc.photo : null)
   const m = item && media[item.mediaId]
   if (!m) return <p className="hint">{item ? 'Sahne hazırlanıyor.' : 'Önce videoya bir klip ekle.'}</p>
-  const change = (key: string | null, fn: (l: Look) => void) => (doc.mode === 'photo' ? editPhoto(key, (p) => fn(p.look)) : editTarget(key, (c) => fn(c.look)))
+  const change = (key: string | null, fn: (l: Look) => void) => (doc.mode === 'photo' && !target() ? editPhoto(key, (p) => fn(p.look)) : editTarget(key, (c) => fn(c.look)))
   return (
     <>
       <ContactSheet media={m} look={item.look} onChange={change} />

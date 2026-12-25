@@ -83,7 +83,7 @@ export async function mixAudio(doc: VideoDoc, media: Record<string, Media>, tota
       g.setValueAtTime(s.volume, s.end - down)
       g.linearRampToValueAtTime(0, s.end)
     }
-    const fx = voice(ctx, s.voice)
+    const fx = voice(ctx, s.voice, s.eq)
     if (fx) {
       node.connect(fx.input)
       fx.output.connect(gain)

@@ -18,14 +18,34 @@ export const NO_ADJUST: Adjust = {
 }
 
 /** Bir filtre ile onun üzerine yapılan elle ayarlar. */
-export type Look = { filter: string; amount: number; adjust: Adjust }
+export type Look = { filter: string; amount: number; adjust: Adjust; grade?: Grade }
+
+export type Point = [number, number]
+/** Tekerlekte rengin yönü (x, y) ve parlaklık, hepsi -1..1. */
+export type Wheel = [number, number, number]
+export const HUES = [
+  { id: 'red', name: 'Kırmızı', at: 0 }, { id: 'orange', name: 'Turuncu', at: 30 }, { id: 'yellow', name: 'Sarı', at: 58 }, { id: 'green', name: 'Yeşil', at: 120 },
+  { id: 'aqua', name: 'Turkuaz', at: 180 }, { id: 'blue', name: 'Mavi', at: 225 }, { id: 'purple', name: 'Mor', at: 275 }, { id: 'pink', name: 'Pembe', at: 320 },
+] as const
+/** Ayrıntılı renk: eğriler, tekerlekler, renk bazında ton, doygunluk ve parlaklık (-100..100) ile LUT. */
+export type Grade = {
+  curves: { rgb: Point[]; r: Point[]; g: Point[]; b: Point[] }
+  wheels: { low: Wheel; mid: Wheel; high: Wheel }
+  hsl: Partial<Record<(typeof HUES)[number]['id'], [number, number, number]>>
+  lut: { name: string; size: number; data: string } | null
+  lutAmount: number
+}
+const LINE = (): Point[] => [[0, 0], [1, 1]]
+export const newGrade = (): Grade => ({
+  curves: { rgb: LINE(), r: LINE(), g: LINE(), b: LINE() }, wheels: { low: [0, 0, 0], mid: [0, 0, 0], high: [0, 0, 0] }, hsl: {}, lut: null, lutAmount: 100,
+})
 
 export type Rect = { x: number; y: number; w: number; h: number }
 
 /** Kaynağın nasıl kırpıldığı ve döndürüldüğü. `crop`, döndürülmüş görüntüde 0-1 arasıdır. */
 export type Geometry = { crop: Rect; quarter: 0 | 1 | 2 | 3; flipH: boolean; flipV: boolean; straighten: number }
 
-export type Ease = 'linear' | 'smooth' | 'in' | 'out'
+export type Ease = 'linear' | 'smooth' | 'in' | 'out' | 'back' | 'bounce' | 'elastic' | 'hold'
 /** Anahtar kare: öğenin başından `t` saniye sonra alanların aldığı değerler. */
 export type Key = { t: number; ease: Ease; v: Record<string, number> }
 
@@ -76,7 +96,7 @@ export type TextLayer = {
 export type Effect = { id: string; amount: number }
 export type Chroma = { on: boolean; color: string; similarity: number; smooth: number }
 export type Mask = { kind: 'none' | 'circle' | 'rect' | 'split' | 'band' | 'heart' | 'star'; size: number; feather: number; round: number; rotation: number; invert: boolean }
-export type Blend = 'normal' | 'screen' | 'multiply' | 'overlay' | 'lighten' | 'darken' | 'add' | 'difference' | 'blur' | 'pixel'
+export type Blend = 'normal' | 'screen' | 'multiply' | 'overlay' | 'lighten' | 'darken' | 'add' | 'difference' | 'blur' | 'pixel' | 'adjust'
 
 /** Bütün görüntünün üstüne çizilen çerçeve. */
 export type Border = { id: string; color: string } | null
@@ -85,10 +105,21 @@ export type Border = { id: string; color: string } | null
 export type Bar = { color: string; top: boolean; size: number } | null
 
 /** Fotoğrafa elle çizilen hat. Noktalar 0-1 arası, kalınlık kısa kenara oranla. */
-export type Stroke = { kind: 'pen' | 'marker' | 'neon' | 'pixel'; color: string; size: number; points: [number, number][] }
+export type Stroke = {
+  kind: 'pen' | 'marker' | 'neon' | 'pixel' | 'heal' | 'clone'
+  color: string
+  size: number
+  points: [number, number][]
+  /** Leke silme ve klonlamada, kopyalanan yerin uzaklığı (0-1). */
+  from?: [number, number]
+}
 
-export type PhotoDoc = { mediaId: string; look: Look; geometry: Geometry; effects: Effect[]; strokes: Stroke[]; texts: TextLayer[]; frame: Border }
+/** Saydam fotoğrafın arkası: renkler (iki renkse geçişli) veya başka bir fotoğraf. */
+export type Backdrop = { colors: string[]; mediaId?: string; blur?: number } | null
 
+export type PhotoDoc = { mediaId: string; look: Look; geometry: Geometry; effects: Effect[]; strokes: Stroke[]; layers: Overlay[]; backdrop: Backdrop; original?: string; texts: TextLayer[]; frame: Border }
+
+export type Eq = [number, number, number]
 export type Fit = 'blur' | 'contain' | 'cover'
 
 /** Klibe bir önceki klipten nasıl geçildiği. Süre boyunca iki klip üst üste oynar. */
@@ -108,6 +139,8 @@ type Visual = {
   volume: number
   /** Ses efekti. */
   voice: string
+  /** Kalın, orta ve ince sesler, desibel. */
+  eq?: Eq
   look: Look
   quarter: 0 | 1 | 2 | 3
   flipH: boolean
@@ -148,6 +181,7 @@ export type AudioItem = {
   out: number
   volume: number
   voice: string
+  eq?: Eq
   fadeIn: number
   fadeOut: number
   /** Başka bir ses duyulurken ne kadar kısılacağı, 0-1. */
@@ -226,7 +260,7 @@ export function upgradeDoc(d: Doc): Doc {
     return { ...newText(), ...t, style }
   }
   const v = d.video as (VideoDoc & { music?: { mediaId: string; volume: number; offset: number; fadeOut: boolean } | null }) | null
-  if (d.photo) Object.assign(d.photo, { texts: d.photo.texts.map(text), effects: d.photo.effects ?? [], strokes: d.photo.strokes ?? [], frame: d.photo.frame ?? null })
+  if (d.photo) Object.assign(d.photo, { texts: d.photo.texts.map(text), effects: d.photo.effects ?? [], strokes: d.photo.strokes ?? [], layers: d.photo.layers ?? [], backdrop: d.photo.backdrop ?? null, frame: d.photo.frame ?? null })
   if (v) {
     const { music, ...rest } = v
     const audio = v.audio ?? (music

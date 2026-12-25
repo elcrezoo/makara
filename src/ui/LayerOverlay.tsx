@@ -1,23 +1,23 @@
-import { overlaysAt } from '../engine/compose'
 import { overlaySize } from '../engine/geometry'
-import { clamp, type VideoDoc } from '../model'
+import { clamp, type Overlay } from '../model'
 import { setKeyed, valueAt } from '../keys'
 import { editOverlay, useStore } from '../store'
 import { drag } from './hooks'
 
 /** Üst katmanların tuvaldeki seçme, taşıma ve boyutlandırma kutuları. */
-export function LayerOverlay({ video, time, width, height }: { video: VideoDoc; time: number; width: number; height: number }) {
+export function LayerOverlay({ layers, time, width, height }: { layers: Overlay[]; time?: number; width: number; height: number }) {
   const itemId = useStore((s) => s.itemId)
   const textId = useStore((s) => s.textId)
   const media = useStore((s) => s.media)
-  return overlaysAt(video, time).map((raw) => {
-    const at = time - raw.start
+  const scenes = useStore((s) => s.doc.video?.scenes)
+  return layers.map((raw) => {
+    const at = time === undefined ? 0 : time - raw.start
     const o = valueAt(raw, at)
     const m = media[o.mediaId]
     if (!m) return null
     const [w, h] = overlaySize(o, m.width, m.height, width, height)
     const on = o.id === itemId && !textId
-    const select = () => useStore.setState((s) => ({ itemId: o.id, textId: null, tab: video.scenes[o.mediaId] && s.itemId !== o.id ? 'scene' : s.tab }))
+    const select = () => useStore.setState((s) => ({ itemId: o.id, textId: null, tab: scenes?.[o.mediaId] && s.itemId !== o.id ? 'scene' : s.tab }))
     return (
       <div
         key={o.id} className="text-box" data-on={on} role="button" tabIndex={0} aria-label={`Katman: ${m.name}`}

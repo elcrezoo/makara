@@ -30,7 +30,7 @@ export function Timeline({ video }: { video: VideoDoc }) {
   const placed = place(video.clips)
   const step = STEPS.find((s) => s * pps >= 64) ?? 600
   const width = Math.max(total, 1) * pps
-  const nameOf = (id: string) => video.scenes[id]?.name ?? media[id]?.name ?? 'Hazırlanıyor'
+  const nameOf = (id: string) => video.scenes[id]?.name ?? media[id]?.name.replace(/\.\w{2,4}$/, '') ?? 'Hazırlanıyor'
   const lengthOf = (id: string) => video.scenes[id]?.duration ?? media[id]?.duration ?? 0
 
   const scrub = (e: React.PointerEvent<HTMLElement>) => {

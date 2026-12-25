@@ -17,6 +17,30 @@ const beat = (s: number, n: number, kinds: string[], more: Partial<Record<number
   Array.from({ length: n }, (_, i) => [s, i ? kinds[(i - 1) % kinds.length] : undefined, Math.min(0.35, s / 2.5), (['in', 'out', 'left', 'right'] as const)[i % 4], more[i]])
 
 export const VIDEO_TEMPLATES: Template[] = [
+  { id: 'belgesel', name: 'Belgesel açılışı', group: 'Profesyonel', about: 'Ağır tempolu, film ışıklı giriş', aspect: '16:9', filter: 'turkuaz', frame: { id: 'sinema', color: '#000000' },
+    slots: [[3, , , 'in'], [2.6, 'glFilmBurn', 0.9, 'left'], [2.6, 'glBokehDissolve', 0.8, 'right'], [3.4, 'glCrossZoom', 0.7, 'out']],
+    texts: [['ANADOLU', 'sinema', 0.05, 0.34, { size: 0.15, spacing: 0.35, enter: 'blur', exit: 'blur' }], ['Bir yolculuğun hikâyesi', 'sinema', 0.1, 0.34, { size: 0.05, y: 0.62, enter: 'fade', exit: 'fade' }], ['Birinci bölüm', 'sinema', 0.74, 1, { size: 0.08, enter: 'letters' }]], sounds: [['patlama', 0], ['vuus', 0.24]] },
+  { id: 'marka', name: 'Marka filmi', group: 'Profesyonel', about: 'Akışkan geçişler, sakin tipografi', aspect: '16:9', filter: 'nordik',
+    slots: beat(2, 6, ['glCrossWarp', 'glLensPush', 'glParallaxPush']).map(([a, b, , d, e]): Slot => [a, b, 0.7, d, e]),
+    texts: [['Daha iyisini yap', 'dergi', 0.03, 0.32, { size: 0.12, enter: 'words', exit: 'fade' }], ['Özenle üretildi', 'dergi', 0.38, 0.64, { size: 0.08, y: 0.8, enter: 'rise', exit: 'fade' }], ['marka adın', 'dergi', 0.74, 1, { size: 0.13, enter: 'blur' }]] },
+  { id: 'moda', name: 'Moda çekimi', group: 'Profesyonel', about: 'Dergi yazısı, çapraz kesikler', aspect: '9:16', filter: 'gumus',
+    slots: beat(1.2, 7, ['glSlashSplit', 'glOverexposure', 'glSnapshot', 'glCrossWarp']).map(([a, b, , d, e]): Slot => [a, b, 0.5, d, e]),
+    texts: [['YENİ SEZON', 'dergi', 0, 0.36, { size: 0.15, y: 0.5, enter: 'letters', exit: 'fade' }], ['Sonbahar, Kış', 'dergi', 0.05, 0.36, { size: 0.06, y: 0.62, enter: 'fade', exit: 'fade' }], ['Şimdi mağazada', 'dergi', 0.7, 1, { size: 0.09, y: 0.84, enter: 'rise' }]], sounds: [['hizlivuus', 0.14]] },
+  { id: 'teknoloji', name: 'Teknoloji lansmanı', group: 'Profesyonel', about: 'Hologram, neon izler, karanlık ton', aspect: '16:9', filter: 'neon',
+    slots: [[1.8, , , 'in'], [1.8, 'glHologram', 0.8, 'out'], [1.8, 'glNeonTrails', 0.9, 'in'], [1.8, 'glForceField', 0.8, 'left'], [2.8, 'glLedWall', 0.9, 'in']],
+    texts: [['Geleceği gör', 'neon', 0.02, 0.3, { size: 0.15, enter: 'letters', exit: 'fade' }], ['Yeni nesil tasarım', 'golgeli', 0.4, 0.66, { size: 0.07, y: 0.82, enter: 'type', exit: 'fade' }], ['Çok yakında', 'neon', 0.76, 1, { size: 0.14, enter: 'blur', loop: 'pulse' }]], sounds: [['yukselis', 0.02], ['patlama', 0.76]] },
+  { id: 'spor', name: 'Spor özeti', group: 'Profesyonel', about: 'Sert kesmeler, cam kırıkları', aspect: '9:16', filter: 'canli',
+    slots: beat(0.9, 9, ['glShardPush', 'whip', 'glCameraShake', 'glPixelStretch'], { 0: [['shake', 40]], 5: [['rgb', 45]] }).map(([a, b, , d, e]): Slot => [a, b, 0.35, d, e]),
+    texts: [['MAÇ GÜNÜ', 'golgeli', 0, 0.34, { size: 0.17, enter: 'slam', exit: 'slide' }], ['Son düdüğe kadar', 'etiket', 0.42, 0.7, { size: 0.08, y: 0.8, enter: 'slide', exit: 'slide' }], ['KAZANDIK', 'golgeli', 0.78, 1, { size: 0.18, enter: 'slam', loop: 'shake' }]], sounds: [['patlama', 0], ['alkis', 0.76]] },
+  { id: 'emlak', name: 'Emlak turu', group: 'Profesyonel', about: 'Kapıdan odaya geçişler', aspect: '16:9', filter: 'altin',
+    slots: [[2.6, , , 'in'], [2.4, 'glDoorway', 0.9, 'in'], [2.4, 'glInsideCube', 0.8, 'left'], [2.4, 'glDoorway', 0.9, 'in'], [3, 'glCurtains', 0.9, 'out']],
+    texts: [['Göl manzaralı villa', 'dergi', 0.03, 0.3, { size: 0.1, y: 0.78, enter: 'words', exit: 'fade' }], ['4+1, 240 m²', 'hap', 0.42, 0.68, { size: 0.055, y: 0.84, enter: 'rise', exit: 'fade' }], ['Hemen arayın', 'hap', 0.78, 1, { size: 0.07, y: 0.82, enter: 'pop' }]] },
+  { id: 'kolaj', name: 'Kâğıt kolaj', group: 'Profesyonel', about: 'Yırtık kâğıt, fırça ve mürekkep', aspect: '4:5', filter: 'kodak',
+    slots: beat(1.7, 6, ['glPaperTear', 'glBrushWipe', 'glInkBleed', 'glScratchOff']).map(([a, b, , d, e]): Slot => [a, b, 0.7, d, e]),
+    texts: [['Defterimden', 'firca', 0, 0.34, { size: 0.15, y: 0.45, enter: 'type', exit: 'fade' }], ['küçük anlar', 'firca', 0.72, 1, { size: 0.12, y: 0.5, enter: 'blur' }]] },
+  { id: 'podcast', name: 'Podcast kesiti', group: 'Profesyonel', about: 'Alıntı öne çıkar, renkli geçişler', aspect: '9:16', fit: 'blur', filter: 'kodak',
+    slots: [[3, , , 'in'], [3.4, 'glCapsules', 0.8, 'out'], [3, 'glLiquidFill', 0.8, 'in']],
+    texts: [['Yeni bölüm', 'etiket', 0, 0.3, { size: 0.09, y: 0.14, enter: 'drop', exit: 'fade' }], ['En iyi fikir,\nen basit olandır.', 'fosfor', 0.34, 0.72, { size: 0.08, y: 0.8, enter: 'words', exit: 'fade' }], ['Şimdi dinle', 'hap', 0.76, 1, { size: 0.08, y: 0.82, enter: 'pop', loop: 'pulse' }]] },
   { id: 'gunluk', name: 'Bir günüm', group: 'Günlük', about: 'Kısa vlog, yumuşak geçişler', aspect: '9:16', filter: 'sicak', slots: beat(1.6, 6, ['dissolve', 'slideUp', 'zoom']),
     texts: [['Bir günüm', 'dergi', 0, 0.3, { size: 0.125, y: 0.42, enter: 'letters', exit: 'fade' }], ['iyi ki', 'firca', 0.78, 1, { size: 0.13, y: 0.5, enter: 'blur' }]] },
   { id: 'gezi', name: 'Gezi günlüğü', group: 'Günlük', about: 'Pul çerçeveli gezi anıları', aspect: '4:5', filter: 'film', frame: { id: 'pul', color: '#f7f5f0' }, slots: beat(2, 5, ['push', 'stack', 'pushUp']),
@@ -66,7 +90,7 @@ export function buildPhoto(t: PhotoTemplate, m: { id: string; width: number; hei
   if (t.filter) look.filter = t.filter
   Object.assign(look.adjust, t.adjust)
   return {
-    mediaId: m.id, look, geometry: { ...newGeometry(), crop: cropForAspect(m.width, m.height, W / H) }, strokes: [], effects: (t.effects ?? []).map(([id, amount]) => ({ id, amount })), frame: t.frame ? { ...t.frame } : null,
+    mediaId: m.id, look, geometry: { ...newGeometry(), crop: cropForAspect(m.width, m.height, W / H) }, strokes: [], layers: [], backdrop: null, effects: (t.effects ?? []).map(([id, amount]) => ({ id, amount })), frame: t.frame ? { ...t.frame } : null,
     texts: t.texts.flatMap(([text, style, more], i) => {
       const word = words[i] ?? text
       if (!word.trim()) return []

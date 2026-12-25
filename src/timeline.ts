@@ -1,4 +1,4 @@
-import { MIN_CLIP, clamp, uid, type AudioItem, type Clip, type Overlay, type VideoDoc } from './model'
+import { MIN_CLIP, clamp, uid, type AudioItem, type Clip, type Eq, type Overlay, type VideoDoc } from './model'
 
 type Range = { in: number; out: number; speed?: number }
 export const itemLength = (c: Range) => (c.out - c.in) / (c.speed ?? 1)
@@ -79,7 +79,7 @@ export function trimItem<T extends Overlay | AudioItem>(o: T, edge: 'in' | 'out'
 }
 
 /** Duyulan her şey: kliplerin ve katmanların kendi sesi ile ses kanalları. */
-export type Sound = { id: string; mediaId: string; start: number; end: number; in: number; out: number; speed: number; volume: number; voice: string; fadeIn: number; fadeOut: number; duck: number }
+export type Sound = { id: string; mediaId: string; start: number; end: number; in: number; out: number; speed: number; volume: number; voice: string; fadeIn: number; fadeOut: number; duck: number; eq?: Eq }
 
 export function sounds(v: VideoDoc): Sound[] {
   const total = videoLength(v)
@@ -93,8 +93,8 @@ export function sounds(v: VideoDoc): Sound[] {
     ...v.audio.filter((a) => a.start < total).map((a) => ({ ...pick({ ...a, speed: 1 }), start: a.start, end: min(total, overlayEnd(a)), fadeIn: a.fadeIn, fadeOut: a.fadeOut, duck: a.duck })),
   ]
 }
-const pick = (c: { id: string; mediaId: string; in: number; out: number; speed: number; volume: number; voice: string }) =>
-  ({ id: c.id, mediaId: c.mediaId, in: c.in, out: c.out, speed: c.speed, volume: c.volume, voice: c.voice, duck: 0 })
+const pick = (c: { id: string; mediaId: string; in: number; out: number; speed: number; volume: number; voice: string; eq?: Eq }) =>
+  ({ id: c.id, mediaId: c.mediaId, in: c.in, out: c.out, speed: c.speed, volume: c.volume, voice: c.voice, eq: c.eq, duck: 0 })
 
 /** Sesin `t` anındaki yüksekliği; başta ve sonda yumuşar. */
 export function gainAt(s: Sound, t: number) {

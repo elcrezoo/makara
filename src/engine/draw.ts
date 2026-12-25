@@ -1,4 +1,5 @@
 import type { Stroke } from '../model'
+import { healOffset } from './heal'
 
 type Ctx = CanvasRenderingContext2D
 const scratch = () => document.createElement('canvas').getContext('2d')!
@@ -12,6 +13,19 @@ function clear(ctx: Ctx, W: number, H: number) {
   return ctx
 }
 
+/** `src`yi, yalnızca `paint` ile çizilen alanda görünecek biçimde üstüne koyar. */
+export function cover(ctx: Ctx, src: CanvasImageSource, paint: (mask: Ctx) => void, dx = 0, dy = 0, soft = 0) {
+  const { width: W, height: H } = ctx.canvas
+  const m = clear(mask, W, H)
+  m.save()
+  if (soft) m.filter = `blur(${soft}px)`
+  paint(m)
+  m.restore()
+  m.globalCompositeOperation = 'source-in'
+  m.drawImage(src, dx, dy, W, H)
+  ctx.drawImage(m.canvas, 0, 0)
+}
+
 /** `paint` ile çizilen alanın altında kalan görüntüyü bulanıklaştırır veya mozaikler. */
 export function hide(ctx: Ctx, kind: 'blur' | 'pixel', paint: (mask: Ctx) => void) {
   const { width: W, height: H } = ctx.canvas
@@ -23,13 +37,7 @@ export function hide(ctx: Ctx, kind: 'blur' | 'pixel', paint: (mask: Ctx) => voi
   v.imageSmoothingEnabled = kind === 'blur'
   v.imageSmoothingQuality = 'high'
   v.drawImage(t.canvas, 0, 0, W, H)
-  const m = clear(mask, W, H)
-  m.save()
-  paint(m)
-  m.restore()
-  m.globalCompositeOperation = 'source-in'
-  m.drawImage(v.canvas, 0, 0)
-  ctx.drawImage(m.canvas, 0, 0)
+  cover(ctx, v.canvas, paint)
 }
 
 function trace(ctx: Ctx, s: Stroke) {
@@ -56,6 +64,19 @@ export function drawStrokes(ctx: Ctx, strokes: Stroke[]) {
       hide(ctx, 'pixel', (m) => trace(m, s))
       continue
     }
+    if (s.kind === 'heal' || s.kind === 'clone') {
+      const { width: W, height: H } = ctx.canvas
+      if (s.from) cover(ctx, ctx.canvas, (m) => trace(m, s), -s.from[0] * W, -s.from[1] * H, s.size * Math.min(W, H) * 0.08)
+      else {
+        // Kaynağı henüz bulunmamış leke: çizerken nerenin silineceği görülür.
+        ctx.save()
+        ctx.globalAlpha = 0.45
+        ctx.strokeStyle = '#1fd1c2'
+        trace(ctx, s)
+        ctx.restore()
+      }
+      continue
+    }
     ctx.save()
     ctx.strokeStyle = s.color
     if (s.kind === 'marker') {
@@ -73,4 +94,19 @@ export function drawStrokes(ctx: Ctx, strokes: Stroke[]) {
     } else trace(ctx, s)
     ctx.restore()
   }
+}
+
+/** Tuvaldeki lekeye en uygun kaynağı arar; sonuç 0-1 arası uzaklıktır. */
+export function findHeal(canvas: HTMLCanvasElement, s: Stroke): [number, number] | null {
+  const k = Math.min(1, 480 / Math.max(canvas.width, canvas.height))
+  const W = Math.max(1, Math.round(canvas.width * k))
+  const H = Math.max(1, Math.round(canvas.height * k))
+  const t = clear(small, W, H)
+  t.drawImage(canvas, 0, 0, W, H)
+  const img = t.getImageData(0, 0, W, H)
+  const m = clear(mask, W, H)
+  trace(m, { ...s, size: s.size + 4 / Math.min(W, H) })
+  const a = m.getImageData(0, 0, W, H).data
+  const at = healOffset(img, Uint8Array.from({ length: W * H }, (_, i) => (a[i * 4 + 3] > 40 ? 1 : 0)))
+  return at && [at[0] / W, at[1] / H]
 }

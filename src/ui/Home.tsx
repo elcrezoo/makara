@@ -17,7 +17,7 @@ export function Home({ mode }: { mode: 'photo' | 'video' | null }) {
   const load = () => void window.desktop?.listProjects().then(setProjects)
   useEffect(() => { if (!mode) load() }, [mode])
   const [collage, setCollage] = useState(false)
-  const accept = mode === 'photo' ? 'image/*' : 'video/*,image/*,audio/*'
+  const accept = mode === 'photo' ? 'image/*' : 'video/*,image/*,audio/*,.json'
   return (
     <main className="start">
       <div className="start-main">

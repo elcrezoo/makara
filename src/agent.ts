@@ -37,7 +37,7 @@ const BASE: Record<string, Rule> = { in: [0, LONG], out: [0, LONG], speed: [0.1,
 const RULES = {
   clip: { ...BASE, fit: ['blur', 'contain', 'cover'], zoom: [1, 4], focusX: [0, 1], focusY: [0, 1], motion: ['none', 'in', 'out', 'left', 'right'] },
   overlay: { ...BASE, start: [0, LONG], x: [-1, 2], y: [-1, 2], scale: [0.02, 5], rotation: [-360, 360], opacity: [0, 1], enter: VISUAL, exit: VISUAL,
-    blend: ['normal', 'screen', 'multiply', 'overlay', 'lighten', 'darken', 'add', 'difference', 'blur', 'pixel'] },
+    blend: ['normal', 'screen', 'multiply', 'overlay', 'lighten', 'darken', 'add', 'difference', 'blur', 'pixel', 'adjust'] },
   audio: { start: [0, LONG], in: [0, LONG], out: [0, LONG], volume: [0, 2], voice: ids(VOICES), fadeIn: [0, 30], fadeOut: [0, 30], duck: [0, 1] },
   text: {
     text: 'string', font: FONTS.map((f) => f.family), size: [0.02, 0.5], color: 'color', align: ['left', 'center', 'right'], spacing: [-0.2, 1], curve: [-100, 100], lineHeight: [0.7, 3], upper: 'bool', rotation: [-360, 360], opacity: [0, 1], highlight: 'color',
@@ -45,7 +45,7 @@ const RULES = {
   },
 } satisfies Record<string, Record<string, Rule>>
 const KINDS = ['none', ...ids(TRANSITIONS)]
-const EASES = ['smooth', 'linear', 'in', 'out']
+const EASES = ['smooth', 'linear', 'in', 'out', 'back', 'bounce', 'elastic', 'hold']
 const MASK: Record<string, Rule> = { kind: ['none', 'circle', 'rect', 'split', 'band', 'heart', 'star'], size: [0.05, 2], feather: [0, 1], round: [0, 1], rotation: [-360, 360], invert: 'bool' }
 const CHROMA: Record<string, Rule> = { on: 'bool', color: 'color', similarity: [0, 1], smooth: [0, 1] }
 

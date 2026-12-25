@@ -31,7 +31,7 @@ describe('şablonlar', () => {
     for (const [id] of t.sounds ?? []) has(SOUNDS, id)
   })
   it('fazla dosyaya yer açar, kısa videoyu yavaşlatır, boş yazıyı koymaz', () => {
-    const t = VIDEO_TEMPLATES[0]
+    const t = VIDEO_TEMPLATES.find((x) => x.id === 'gunluk')!
     expect(buildTemplate(t, Array.from({ length: 9 }, (_, i) => photo(String(i)))).clips.map((c) => c.mediaId)).toEqual([...'012345678'])
     const v = buildTemplate(t, [{ id: 'k', kind: 'video', duration: 0.8 }], ['', 'son'])
     expect(v.clips[0]).toMatchObject({ in: 0, out: 0.8, speed: 0.5 })

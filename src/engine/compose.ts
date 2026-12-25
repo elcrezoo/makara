@@ -1,7 +1,8 @@
 import { valueAt } from '../keys'
-import type { Blend, Clip, Effect, Overlay, TextLayer, VideoDoc } from '../model'
+import { newGeometry, newLook, type Blend, type Clip, type Effect, type Overlay, type PhotoDoc, type TextLayer, type VideoDoc } from '../model'
 import { clipsAt, overlayEnd, videoLength } from '../timeline'
-import { hide } from './draw'
+import type { Media } from './media'
+import { cover, drawStrokes, hide } from './draw'
 import { applyPose, poseAt } from './anim'
 import { drawBorder } from './frames'
 import { fx } from './fx'
@@ -29,7 +30,7 @@ function sized(ctx: Ctx, W: number, H: number) {
 }
 
 /** Bulanık arka plan: küçücük bir kopyayı yumuşatarak büyütür. */
-function drawBackdrop(ctx: Ctx, img: HTMLCanvasElement, W: number, H: number) {
+function drawBackdrop(ctx: Ctx, img: HTMLCanvasElement | ImageBitmap, W: number, H: number) {
   const s = 24 / Math.min(W, H)
   const t = sized(tiny, Math.round(W * s), Math.round(H * s))
   const { width: w, height: h } = t.canvas
@@ -43,6 +44,8 @@ function drawBackdrop(ctx: Ctx, img: HTMLCanvasElement, W: number, H: number) {
   ctx.drawImage(t.canvas, 0, 0, W, H)
 }
 
+const PLAIN = newLook()
+const FULL = newGeometry()
 const cutout = (c: Pick<Clip, 'chroma' | 'mask'>) => c.chroma.on || c.mask.kind !== 'none'
 
 /** `at`: klibin başından beri geçen saniye. */
@@ -60,7 +63,7 @@ function drawClip(ctx: Ctx, r: Renderer, raw: Clip, f: Frame, at: number, progre
   if (to !== ctx) ctx.drawImage(fx().apply(to.canvas, { effects: clip.effects }, at), 0, 0)
 }
 
-const BLENDS: Record<Exclude<Blend, 'blur' | 'pixel'>, GlobalCompositeOperation> = {
+const BLENDS: Record<Exclude<Blend, 'blur' | 'pixel' | 'adjust'>, GlobalCompositeOperation> = {
   normal: 'source-over', screen: 'screen', multiply: 'multiply', overlay: 'overlay', lighten: 'lighten', darken: 'darken', add: 'lighter', difference: 'difference',
 }
 
@@ -72,10 +75,20 @@ function drawOverlay(ctx: Ctx, r: Renderer, raw: Overlay, f: Frame, t: number, s
   const { geometry } = fitClip({ ...o, fit: 'contain', zoom: 1, focusX: 0.5, focusY: 0.5, motion: 'none', transition: { kind: 'none', duration: 0 } }, f.width, f.height, W, H)
   // Kareden büyük katman, görünecek boydan fazla çizilmez.
   const k = Math.min(1, r.maxSize / Math.max(w, h))
-  let img = r.render(f.source, f.width, f.height, Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)), geometry, o.look, seed)
-  if (cutout(o) || o.effects.length) img = fx().apply(img, o, at)
+  const adjust = o.blend === 'adjust'
+  let img = r.render(f.source, f.width, f.height, Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)), geometry, adjust ? PLAIN : o.look, seed)
+  if (cutout(o) || (o.effects.length && !adjust)) img = fx().apply(img, adjust ? { ...o, effects: [] } : o, at)
   const x = o.x * W
   const y = o.y * H
+  if (adjust) {
+    // Ayar katmanı: altındaki bütün görüntüye kendi rengini ve efektini uygular.
+    const shape = sized(layerB, img.width, img.height)
+    shape.clearRect(0, 0, img.width, img.height)
+    shape.drawImage(img, 0, 0)
+    img = shape.canvas
+    const under = r.render(ctx.canvas, W, H, W, H, FULL, o.look, seed)
+    sized(layerA, W, H).drawImage(o.effects.length ? fx().apply(under, { effects: o.effects }, at) : under, 0, 0)
+  }
   const paint = (to: Ctx) => {
     applyPose(to, poseAt({ ...o, end: overlayEnd(o) }, t), x, y, Math.min(W, H))
     to.globalAlpha *= o.opacity
@@ -84,10 +97,39 @@ function drawOverlay(ctx: Ctx, r: Renderer, raw: Overlay, f: Frame, t: number, s
     to.drawImage(img, -w / 2, -h / 2, w, h)
   }
   if (o.blend === 'blur' || o.blend === 'pixel') return hide(ctx, o.blend, paint)
+  if (o.blend === 'adjust') return cover(ctx, layerA.canvas, paint)
   ctx.save()
   ctx.globalCompositeOperation = BLENDS[o.blend]
   paint(ctx)
   ctx.restore()
+}
+
+/** Fotoğraf çalışmasının tamamını çizer. Önizleme küçük kopyayla, kayıt tam çözünürlükle çağırır. */
+export function drawPhoto(ctx: Ctx, r: Renderer, p: PhotoDoc, media: Record<string, Media>, source: Source, m: Media) {
+  const { width: W, height: H } = ctx.canvas
+  const { backdrop: b } = p
+  const behind = b?.mediaId ? media[b.mediaId] : undefined
+  if (behind) {
+    const img = behind.bitmap!
+    if (b!.blur) drawBackdrop(ctx, behind.preview!, W, H)
+    else {
+      const k = Math.max(W / img.width, H / img.height)
+      ctx.drawImage(img, (W - img.width * k) / 2, (H - img.height * k) / 2, img.width * k, img.height * k)
+    }
+  } else if (b) {
+    const g = ctx.createLinearGradient(0, 0, 0, H)
+    b.colors.forEach((c, i) => g.addColorStop(i / Math.max(1, b.colors.length - 1), c))
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, W, H)
+  }
+  ctx.drawImage(withEffects(r.render(source, m.width, m.height, W, H, p.geometry, p.look), p.effects), 0, 0)
+  drawStrokes(ctx, p.strokes)
+  for (const o of p.layers) {
+    const l = media[o.mediaId]
+    if (l) drawOverlay(ctx, r, { ...o, enter: 'none', exit: 'none', keys: [] }, { source: l.preview!, width: l.width, height: l.height }, o.start, 0)
+  }
+  drawBorder(ctx, p.frame)
+  drawTexts(ctx, p.texts)
 }
 
 /** Fotoğraftaki efektler; hareketli olanların tek bir anı kullanılır. */

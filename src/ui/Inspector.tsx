@@ -1,7 +1,7 @@
-import { Activity, AudioWaveform, ClipboardPaste, Copy, Rewind, ArrowDown, ArrowUp, Diamond, Eraser, Ear, FlipHorizontal2, Layers, RotateCw, Scissors, Snowflake, SkipBack, SkipForward, Trash2 } from 'lucide-react'
+import { Activity, Crosshair, AudioWaveform, ClipboardPaste, Copy, Rewind, ArrowDown, ArrowUp, Diamond, Eraser, Ear, FlipHorizontal2, Layers, RotateCw, Scissors, Snowflake, SkipBack, SkipForward, Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import {
-  beatTimes, clipToOverlay, cutToBeats, detachAudio, editTarget, freeze, isOverlay, markBeats, overlayToClip, removeBackground, reorderOverlay, startOfItem, target, speedRamp, copyStyle, pasteStyle, removeSilence, reverseItem, styleAllTexts, useCopied } from '../actions'
+  beatTimes, clipToOverlay, cutToBeats, detachAudio, editTarget, freeze, isOverlay, markBeats, overlayToClip, removeBackground, reorderOverlay, startOfItem, target, speedRamp, copyStyle, pasteStyle, removeSilence, reverseItem, styleAllTexts, useCopied, trackItem } from '../actions'
 import { ANIMS, LOOPS } from '../engine/anim'
 import { TRANSITIONS } from '../engine/glsl'
 import type { Media } from '../engine/media'
@@ -10,11 +10,11 @@ import { TEXT_STYLES, applyStyle } from '../engine/textStyles'
 import { VOICES } from '../engine/voices'
 import { addKey, keyAt, kindOfItem, lengthOfItem, removeKey, setKeyed, valueAt, type Keyed } from '../keys'
 import {
-  clamp, type AudioItem, type Blend, type Clip, type Ease, type Fit, type Look, type Mask, type Motion, type Overlay, type TextLayer, type VideoDoc,
+  clamp, type AudioItem, type Backdrop, type Blend, type Eq, type PhotoDoc, type Clip, type Ease, type Fit, type Look, type Mask, type Motion, type Overlay, type TextLayer, type VideoDoc,
 } from '../model'
-import { deleteSelected, editAudio, editClip, editOverlay, editPhoto, editText, editVideo, findItem, textsOf, useStore, type Tab } from '../store'
+import { deleteSelected, editAudio, editClip, editOverlay, editPhoto, editText, editVideo, findItem, importOne, layersOf, textsOf, useStore, type Tab } from '../store'
 import { formatTime, itemLength, overlayEnd, videoLength, RAMPS } from '../timeline'
-import { Choice, Select, Slider, Swatches } from './controls'
+import { Choice, FileButton, Select, Slider, Swatches } from './controls'
 import { AdjustPanel } from './Panels'
 import { SceneSettings } from './ScenePanel'
 
@@ -27,8 +27,8 @@ export function Inspector() {
   const v = doc.mode === 'video' ? doc.video! : null
   const text = textsOf(doc).find((t) => t.id === textId)
   const audio = v?.audio.find((a) => a.id === itemId)
-  const item = v && !audio && findItem(v, itemId) ? target() : null
-  const scene = item && v!.scenes[item.mediaId]
+  const item = !audio && (doc.mode === 'photo' ? layersOf(doc).some((o) => o.id === itemId) : findItem(v, itemId)) ? target() : null
+  const scene = item && v?.scenes[item.mediaId]
   const m = item && media[item.mediaId]
 
   let title = 'Fotoğraf'
@@ -36,9 +36,10 @@ export function Inspector() {
   if (text) { title = 'Yazı'; tabs = v ? ['main', 'style', 'motion'] : ['main', 'style'] }
   else if (audio) title = media[audio.mediaId]?.name ?? 'Ses'
   else if (item) {
-    title = scene?.name ?? m?.name ?? 'Klip'
-    tabs = [...(scene ? ['scene' as const] : []), 'main', 'color', 'motion', 'cutout']
+    title = scene?.name ?? m?.name.replace(/\.\w{2,4}$/, '') ?? 'Klip'
+    tabs = [...(scene ? ['scene' as const] : []), 'main', 'color', ...(v ? ['motion' as const] : []), 'cutout']
   } else if (v) title = 'Video'
+  else tabs = ['main', 'cutout']
   const active = tabs.includes(tab) ? tab : tabs[0]
 
   let body: ReactNode
@@ -46,11 +47,12 @@ export function Inspector() {
   else if (audio) body = <AudioSettings item={audio} media={media[audio.mediaId]} video={v!} />
   else if (item && active === 'scene') body = <SceneSettings video={v!} scene={scene!} />
   else if (item && !m) body = <p className="hint">Sahne hazırlanıyor.</p>
-  else if (item && active === 'color') body = <Color look={item.look} video={v!} />
+  else if (item && active === 'color') body = <Color look={item.look} video={v} />
   else if (item && active === 'motion') body = <MotionSettings item={item} first={item.id === v!.clips[0]?.id} />
   else if (item && active === 'cutout') body = <Cutout item={item} image={item.kind === 'image'} />
-  else if (item) body = isOverlay(item) ? <OverlaySettings item={item} media={m!} video={v!} /> : <ClipSettings clip={item} media={m!} many={v!.clips.length > 1} />
+  else if (item) body = isOverlay(item) ? <OverlaySettings item={item} media={m!} video={v} /> : <ClipSettings clip={item} media={m!} many={v!.clips.length > 1} />
   else if (v) body = <VideoSettings video={v} />
+  else if (active === 'cutout') body = <PhotoCutout photo={doc.photo!} />
   else body = <AdjustPanel look={doc.photo!.look} onChange={(key, fn) => editPhoto(key, (p) => fn(p.look))} />
 
   return (
@@ -85,14 +87,14 @@ const StyleCopy = ({ kind }: { kind: 'text' | 'item' }) => {
   )
 }
 
-function Color({ look, video }: { look: Look; video: VideoDoc }) {
+function Color({ look, video }: { look: Look; video: VideoDoc | null }) {
   return (
     <>
       <StyleCopy kind="item" />
       {look.filter !== 'none' && <Slider label="Filtre gücü" value={look.amount} min={0} max={100} reset={100} onChange={(v) => editTarget('amount', (c) => { c.look.amount = v })} />}
       <AdjustPanel
         look={look} onChange={(key, fn) => editTarget(key, (c) => fn(c.look))}
-        onAll={video.clips.length > 1 ? () => editVideo(null, (d) => { for (const c of d.clips) c.look = structuredClone(look) }) : undefined}
+        onAll={video && video.clips.length > 1 ? () => editVideo(null, (d) => { for (const c of d.clips) c.look = structuredClone(look) }) : undefined}
       />
     </>
   )
@@ -100,7 +102,7 @@ function Color({ look, video }: { look: Look; video: VideoDoc }) {
 
 // --- Anahtar kareler --------------------------------------------------------------
 
-const EASES: { id: Ease; name: string }[] = [{ id: 'smooth', name: 'Yumuşak' }, { id: 'linear', name: 'Sabit hız' }, { id: 'out', name: 'Yavaşlayarak' }, { id: 'in', name: 'Hızlanarak' }]
+const EASES: { id: Ease; name: string }[] = [{ id: 'smooth', name: 'Yumuşak' }, { id: 'linear', name: 'Sabit hız' }, { id: 'out', name: 'Yavaşlayarak' }, { id: 'in', name: 'Hızlanarak' }, { id: 'back', name: 'Hafif taşarak' }, { id: 'elastic', name: 'Yaylanarak' }, { id: 'bounce', name: 'Zıplayarak' }, { id: 'hold', name: 'Bekleyip atla' }]
 
 /** Öğenin oynatma çizgisindeki değerleri ve onları değiştiren işlev. */
 function useKeyed<T extends Keyed>(item: T, change: (key: string | null, fn: (x: T) => void) => void) {
@@ -149,6 +151,38 @@ export function toggleKey() {
   else editTarget(null, run)
 }
 
+const BANDS = ['Kalın sesler', 'Orta sesler', 'İnce sesler']
+const Equalizer = ({ eq = [0, 0, 0], onChange }: { eq?: Eq; onChange: (key: string, eq: Eq) => void }) => (
+  <details>
+    <summary>Dengeleyici</summary>
+    {BANDS.map((name, i) => <Slider key={name} label={name} value={eq[i]} min={-18} max={18} format={(v) => `${v > 0 ? '+' : ''}${v} dB`} onChange={(v) => onChange(`eq-${i}`, eq.map((x, k) => (k === i ? v : x)) as Eq)} />)}
+  </details>
+)
+
+/** Fotoğrafın arka planını silme ve yerine başka bir şey koyma. */
+function PhotoCutout({ photo }: { photo: PhotoDoc }) {
+  const job = useStore((s) => !!s.job)
+  const b = photo.backdrop
+  const set = (key: string | null, v: Backdrop) => editPhoto(key, (p) => { p.backdrop = v })
+  const kind = !b ? 'yok' : b.mediaId ? (b.blur ? 'bulanik' : 'foto') : b.colors.length > 1 ? 'gecis' : 'renk'
+  const kinds = [{ value: 'yok', label: 'Saydam' }, { value: 'renk', label: 'Renk' }, { value: 'gecis', label: 'Geçişli' }, ...(photo.original ? [{ value: 'bulanik', label: 'Kendi arkası, bulanık' }] : []), ...(kind === 'foto' ? [{ value: 'foto', label: 'Fotoğraf' }] : [])]
+  return (
+    <>
+      <button className="btn wide" disabled={job} onClick={() => void removeBackground()}><Eraser />Arka planı sil</button>
+      <p className="hint">Fotoğraf bu cihazda işlenir. 44 MB'lık model ilk kullanımda indirilir.</p>
+      <Choice
+        label="Yeni arka plan" value={kind} options={kinds}
+        onChange={(v) => set(null, v === 'yok' ? null : v === 'renk' ? { colors: ['#ffffff'] } : v === 'gecis' ? { colors: ['#1fd1c2', '#2b3a8c'] } : v === 'bulanik' ? { colors: [], mediaId: photo.original, blur: 1 } : b)}
+      />
+      {(kind === 'renk' || kind === 'gecis') && b!.colors.map((c, i) => {
+        const put = (key: string | null) => (v: string) => set(key, { colors: b!.colors.map((x, k) => (k === i ? v : x)) })
+        return <Swatches key={i} label={kind === 'renk' ? 'Renk' : i ? 'Alttaki renk' : 'Üstteki renk'} value={c} onPick={put(null)} onDrag={put(`back-${i}`)} />
+      })}
+      <FileButton accept="image/*" className="btn wide" onFiles={async ([f]) => { const m = await importOne(f); if (m?.kind === 'image') set(null, { colors: [], mediaId: m.id }) }}>Arkaya fotoğraf koy</FileButton>
+    </>
+  )
+}
+
 // --- Klip ve katman -----------------------------------------------------------------
 
 type Edit<T> = (key: string | null, fn: (x: T) => void) => void
@@ -172,6 +206,7 @@ function Playback({ item, media, upd }: { item: Clip | Overlay; media: Media; up
           {'fit' in item && <button className="btn wide" onClick={() => void removeSilence(item.id)}><AudioWaveform />Sessiz yerleri kes</button>}
           <Slider label="Ses" value={Math.round(item.volume * 100)} min={0} max={200} reset={100} format={percent} onChange={(v) => upd('volume', (c) => { c.volume = v / 100 })} />
           <Select label="Ses efekti" value={item.voice} options={VOICES} onChange={(v) => upd(null, (c) => { c.voice = v })} />
+          <Equalizer eq={item.eq} onChange={(key, eq) => upd(key, (c) => { c.eq = eq })} />
           <button className="btn wide" disabled={!item.volume} onClick={() => detachAudio(item.id)}><Ear />Sesi ayır</button>
         </>
       )}
@@ -218,34 +253,42 @@ function ClipSettings({ clip, media, many }: { clip: Clip; media: Media; many: b
 
 const BLENDS: { id: Blend; name: string }[] = [
   { id: 'normal', name: 'Normal' }, { id: 'screen', name: 'Ekran' }, { id: 'multiply', name: 'Çarpma' }, { id: 'overlay', name: 'Kaplama' }, { id: 'lighten', name: 'Açık olan' },
-  { id: 'darken', name: 'Koyu olan' }, { id: 'add', name: 'Topla' }, { id: 'difference', name: 'Fark' }, { id: 'blur', name: 'Altını bulanıklaştır' }, { id: 'pixel', name: 'Altını mozaikle' },
+  { id: 'darken', name: 'Koyu olan' }, { id: 'add', name: 'Topla' }, { id: 'difference', name: 'Fark' }, { id: 'blur', name: 'Altını bulanıklaştır' }, { id: 'pixel', name: 'Altını mozaikle' }, { id: 'adjust', name: 'Ayar katmanı' },
 ]
 
-function OverlaySettings({ item, media, video }: { item: Overlay; media: Media; video: VideoDoc }) {
+function OverlaySettings({ item, media, video }: { item: Overlay; media: Media; video: VideoDoc | null }) {
   const upd: Edit<Overlay> = (key, fn) => editOverlay(key && `${key}-${item.id}`, item.id, fn)
   const k = useKeyed(item, upd)
-  const i = video.overlays.indexOf(item)
+  const job = useStore((s) => !!s.job)
+  const layers = useStore((s) => layersOf(s.doc))
+  const i = layers.indexOf(item)
   return (
     <>
       <Slider label="Boyut" value={Math.round(k.now.scale * 100)} min={5} max={300} reset={50} format={percent} onChange={(v) => k.set('scale', { scale: v / 100 })} />
       <Slider label="Döndürme" value={Math.round(k.now.rotation)} min={-180} max={180} format={(v) => `${v}°`} onChange={(v) => k.set('rot', { rotation: v })} />
       <Slider label="Saydamlık" value={Math.round((1 - k.now.opacity) * 100)} min={0} max={100} format={percent} onChange={(v) => k.set('op', { opacity: 1 - v / 100 })} />
-      <KeyBar item={item} at={k.at} change={upd} />
+      {video && <KeyBar item={item} at={k.at} change={upd} />}
+      {video && <TrackButton id={item.id} disabled={job} />}
       <Select label="Karışım" value={item.blend} options={BLENDS} onChange={(v) => upd(null, (o) => { o.blend = v })} />
-      <Playback item={item} media={media} upd={upd as never} />
+      {video && <Playback item={item} media={media} upd={upd as never} />}
       <Turn item={item} upd={upd as never} />
       <div className="row">
         <button className="btn" onClick={() => k.set('center', { x: 0.5, y: 0.5 })}>Ortala</button>
         <button className="btn" onClick={() => k.set('fill', { x: 0.5, y: 0.5, scale: 1, rotation: 0 })}>Kareye sığdır</button>
       </div>
       <div className="row">
-        <button className="btn" disabled={i === video.overlays.length - 1} onClick={() => reorderOverlay(item.id, 1)}><ArrowUp />Öne al</button>
+        <button className="btn" disabled={i === layers.length - 1} onClick={() => reorderOverlay(item.id, 1)}><ArrowUp />Öne al</button>
         <button className="btn" disabled={i === 0} onClick={() => reorderOverlay(item.id, -1)}><ArrowDown />Arkaya al</button>
       </div>
-      <button className="btn wide" onClick={() => overlayToClip(item.id)}>Ana sıraya al</button>
+      {video ? <button className="btn wide" onClick={() => overlayToClip(item.id)}>Ana sıraya al</button>
+        : <button className="btn wide" onClick={deleteSelected}><Trash2 />Katmanı sil</button>}
     </>
   )
 }
+
+const TrackButton = ({ id, disabled }: { id: string; disabled: boolean }) => (
+  <button className="btn wide" disabled={disabled} title="Oynatma çizgisinden başlayarak, altında duran nesnenin peşinden gider" onClick={() => void trackItem(id)}><Crosshair />Altındakini takip et</button>
+)
 
 const MOTIONS: { value: Motion; label: string }[] = [
   { value: 'none', label: 'Yok' }, { value: 'in', label: 'Yakınlaş' }, { value: 'out', label: 'Uzaklaş' }, { value: 'left', label: 'Sola' }, { value: 'right', label: 'Sağa' },
@@ -328,6 +371,7 @@ function AudioSettings({ item, media: m, video }: { item: AudioItem; media?: Med
       <Slider label="Ses düzeyi" value={Math.round(item.volume * 100)} min={0} max={200} reset={60} format={percent} onChange={(v) => upd('vol', (a) => { a.volume = v / 100 })} />
       <Slider label="Başka ses varken kısıl" value={Math.round(item.duck * 100)} min={0} max={100} format={percent} onChange={(v) => upd('duck', (a) => { a.duck = v / 100 })} />
       <Select label="Ses efekti" value={item.voice} options={VOICES} onChange={(v) => upd(null, (a) => { a.voice = v })} />
+      <Equalizer eq={item.eq} onChange={(key, eq) => upd(key, (a) => { a.eq = eq })} />
       {m.duration > 1 && (
         <Slider
           label="Kaydın neresinden başlasın" value={item.in} min={0} max={m.duration - 0.5} step={0.1} format={formatTime}
@@ -355,6 +399,7 @@ function TextSettings({ t, video, tab }: { t: TextLayer; video: VideoDoc | null;
   const upd: Edit<TextLayer> = (key, fn) => editText(key && `${key}-${t.id}`, t.id, fn)
   const k = useKeyed(t, upd)
   const length = video ? videoLength(video) : 0
+  const job = useStore((x) => !!x.job)
   const many = useStore((x) => textsOf(x.doc).length > 1)
   const { style: s } = t
   if (tab === 'motion') {
@@ -422,6 +467,7 @@ function TextSettings({ t, video, tab }: { t: TextLayer; video: VideoDoc | null;
       <Slider label="Döndürme" value={Math.round(k.now.rotation)} min={-180} max={180} format={(v) => `${v}°`} onChange={(v) => k.set('rot', { rotation: v })} />
       <Slider label="Saydamlık" value={Math.round((1 - k.now.opacity) * 100)} min={0} max={100} format={percent} onChange={(v) => k.set('op', { opacity: 1 - v / 100 })} />
       {video && <KeyBar item={t} at={k.at} change={upd} />}
+      {video && video.clips.length > 0 && <TrackButton id={t.id} disabled={job} />}
       <Choice label="Hizalama" value={t.align} options={[{ value: 'left', label: 'Sola' }, { value: 'center', label: 'Ortaya' }, { value: 'right', label: 'Sağa' }]} onChange={(v) => upd(null, (x) => { x.align = v })} />
       <Slider label="Harf arası" value={Math.round(t.spacing * 100)} min={-10} max={60} onChange={(v) => upd('ls', (x) => { x.spacing = v / 100 })} />
       <Slider label="Satır arası" value={Math.round(t.lineHeight * 100)} min={80} max={220} reset={115} onChange={(v) => upd('lh', (x) => { x.lineHeight = v / 100 })} />

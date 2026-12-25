@@ -1,3 +1,4 @@
+import { lottieToVideo } from './engine/lottie'
 import { create } from 'zustand'
 import type { ProjectInfo } from '../electron/bridge'
 import { loadMedia, type Media, type Origin } from './engine/media'
@@ -16,7 +17,7 @@ import { SOUNDS, soundFile } from './engine/sounds'
 import { clipAt, clipsLength, moveClip, overlayEnd, parseSubtitles, splitAt, splitItem, videoLength } from './timeline'
 
 /** Soldaki kitaplık bölümü. */
-export type Lib = 'media' | 'frame' | 'audio' | 'text' | 'sticker' | 'effect' | 'transition' | 'filter' | 'scene' | 'crop' | 'draw'
+export type Lib = 'media' | 'frame' | 'audio' | 'text' | 'sticker' | 'effect' | 'transition' | 'filter' | 'scene' | 'crop' | 'draw' | 'layer'
 /** Sağdaki ayar sekmesi. */
 export type Tab = 'main' | 'color' | 'motion' | 'cutout' | 'style' | 'scene'
 export type SceneStatus = { progress: number } | { error: string }
@@ -108,10 +109,12 @@ export const editVideo = (key: string | null, fn: (v: VideoDoc) => void) => edit
 export const editClip = (key: string | null, id: string, fn: (c: Clip) => void) =>
   editVideo(key, (v) => { const c = v.clips.find((x) => x.id === id); if (c) fn(c) })
 export const editOverlay = (key: string | null, id: string, fn: (o: Overlay) => void) =>
-  editVideo(key, (v) => { const o = v.overlays.find((x) => x.id === id); if (o) fn(o) })
+  edit(key, (d) => { const o = layersOf(d).find((x) => x.id === id); if (o) fn(o) })
 export const editAudio = (key: string | null, id: string, fn: (a: AudioItem) => void) =>
   editVideo(key, (v) => { const a = v.audio.find((x) => x.id === id); if (a) fn(a) })
 
+/** Videonun üst katmanları veya fotoğrafın katmanları. */
+export const layersOf = (d: Doc) => (d.mode === 'photo' ? d.photo?.layers : d.video?.overlays) ?? []
 export const textsOf = (d: Doc) => (d.mode === 'photo' ? d.photo?.texts : d.video?.texts) ?? []
 export const editText = (key: string | null, id: string, fn: (t: TextLayer) => void) =>
   edit(key, (d) => { const t = textsOf(d).find((x) => x.id === id); if (t) fn(t) })
@@ -139,7 +142,7 @@ export const findItem = (v: VideoDoc | null, id: string | null): Clip | Overlay 
 function fixSelection() {
   const { doc, itemId, textId, time } = get()
   set({
-    itemId: findItem(doc.video, itemId) ? itemId : null,
+    itemId: findItem(doc.video, itemId) || layersOf(doc).some((o) => o.id === itemId) ? itemId : null,
     textId: textsOf(doc).some((t) => t.id === textId) ? textId : null,
     time: doc.video ? Math.min(time, videoLength(doc.video)) : 0,
   })
@@ -241,7 +244,30 @@ async function importOrigins(list: { name: string; from: () => Promise<Origin | 
   return out
 }
 
-const importFiles = (files: File[]) => importOrigins(files.map((f) => ({
+/** Lottie dosyaları (After Effects) önce saydam videoya çevrilir. */
+async function importFiles(files: File[]): Promise<Media[]> {
+  const out: Media[] = []
+  for (const f of files.filter((x) => /\.json$/i.test(x.name))) {
+    const m = await importLottie(f.name.replace(/\.json$/i, ''), await f.text())
+    if (m) out.push(m)
+  }
+  const rest = files.filter((x) => !/\.json$/i.test(x.name))
+  return rest.length ? [...out, ...await importPlain(rest)] : out
+}
+
+export async function importLottie(name: string, text: string, atLeast?: number, size?: number): Promise<Media | undefined> {
+  const label = 'Animasyon hazırlanıyor'
+  set({ job: { label, progress: 0 } })
+  try {
+    return await importBlob(`${name}.webm`, await lottieToVideo(text, (progress) => set({ job: { label, progress } }), atLeast, size))
+  } catch (e) {
+    set({ error: e instanceof Error ? e.message : String(e) })
+  } finally {
+    set({ job: null })
+  }
+}
+
+const importPlain = (files: File[]) => importOrigins(files.map((f) => ({
   name: f.name,
   from: async () => {
     const path = window.desktop?.pathOf(f)
@@ -284,8 +310,9 @@ export function addClips(items: Media[]): string[] {
 }
 
 export function addOverlay(m: Media, start = get().time): string {
+  if (get().doc.mode === 'photo') start = 0
   const o = newOverlay(m.id, kindOf(m), mediaSeconds(m), start, 0.5)
-  editVideo(null, (v) => { v.overlays.push(o) })
+  edit(null, (d) => { layersOf(d).push(o) })
   set({ itemId: o.id, textId: null, tab: 'main' })
   return o.id
 }
@@ -302,10 +329,10 @@ export async function openFiles(files: File[]) {
 
 function openPhoto(m: Media) {
   setMode('photo')
-  const photo: PhotoDoc = { mediaId: m.id, look: newLook(), geometry: newGeometry(), effects: [], strokes: [], texts: [], frame: null }
+  const photo: PhotoDoc = { mediaId: m.id, look: newLook(), geometry: newGeometry(), effects: [], strokes: [], layers: [], backdrop: null, texts: [], frame: null }
   if (get().doc.photo) edit(null, (d) => { d.photo = photo })
   else fill({ photo })
-  set({ textId: null, lib: 'filter' })
+  set({ textId: null, itemId: null, lib: 'filter' })
 }
 
 /** Uygulamanın ürettiği görüntüyü (kolaj gibi) fotoğraf düzenleyicide açar. */
@@ -369,7 +396,7 @@ export function addSubtitles(src: string): number {
 export function setMode(mode: Doc['mode']) {
   if (mode === get().doc.mode) return
   // Bölüm değiştirmek bir düzenleme değildir, geri alma geçmişine girmez.
-  set((s) => ({ doc: { ...s.doc, mode }, textId: null, playing: false, lib: mode === 'photo' ? 'filter' : 'media', tab: 'main' }))
+  set((s) => ({ doc: { ...s.doc, mode }, textId: null, itemId: null, playing: false, lib: mode === 'photo' ? 'filter' : 'media', tab: 'main' }))
   scheduleSave()
 }
 
@@ -431,6 +458,12 @@ export function duplicate() {
     })
     return set({ textId: id })
   }
+  if (doc.mode === 'photo') {
+    const o = layersOf(doc).find((x) => x.id === itemId)
+    if (!o) return
+    editPhoto(null, (p) => { p.layers.push({ ...structuredClone(o), id, x: o.x + 0.05, y: o.y + 0.05 }) })
+    return set({ itemId: id })
+  }
   editVideo(null, (v) => {
     const i = v.clips.findIndex((c) => c.id === itemId)
     if (i >= 0) return void v.clips.splice(i + 1, 0, { ...structuredClone(v.clips[i]), id })
@@ -447,7 +480,7 @@ export const reorder = (from: number, to: number) => editVideo(null, (v) => { v.
 export function remove(id: string) {
   edit(null, (d) => {
     const drop = <T extends { id: string }>(l: T[]) => l.filter((x) => x.id !== id)
-    if (d.photo) d.photo.texts = drop(d.photo.texts)
+    if (d.photo) Object.assign(d.photo, { texts: drop(d.photo.texts), layers: drop(d.photo.layers) })
     const v = d.video
     if (v) Object.assign(v, { clips: drop(v.clips), overlays: drop(v.overlays), audio: drop(v.audio), texts: drop(v.texts) })
   })
@@ -455,9 +488,9 @@ export function remove(id: string) {
 }
 
 export function deleteSelected() {
-  const { textId, itemId, doc } = get()
+  const { textId, itemId } = get()
   if (textId) remove(textId)
-  else if (doc.mode === 'video' && itemId) remove(itemId)
+  else if (itemId) remove(itemId)
 }
 
 // --- Sahneler ---------------------------------------------------------------------

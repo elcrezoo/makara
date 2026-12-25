@@ -61,7 +61,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       await prepareScenes()
       const media = useStore.getState().media
       const blob = photo
-        ? await exportPhoto(photo, media[photo.mediaId], format, quality, long || null)
+        ? await exportPhoto(photo, media, format, quality, long || null)
         : kind === 'wav' ? await exportAudio(video!, media, ac.signal)
         : kind === 'gif' ? await exportGif(video!, media, { short: 360, fps: 15, signal: ac.signal, onProgress: setProgress })
         : await exportVideo(video!, media, { short, fps, quality: level, signal: ac.signal, onProgress: setProgress })

@@ -405,3 +405,22 @@ progress { width: 100%; height: 8px; accent-color: var(--ink); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition-property: opacity, background-color !important; } }
 .draw-area { position: absolute; inset: 0; touch-action: none; }
+details { border-top: 1px solid var(--line); padding-top: 10px; }
+details[open] { display: grid; gap: 12px; }
+details > * + * { margin-top: 10px; }
+summary { cursor: pointer; font-weight: 600; }
+.curve { width: 100%; aspect-ratio: 1; border-radius: 8px; background: var(--back); touch-action: none; cursor: crosshair; overflow: visible; }
+.curve path { stroke: var(--line); }
+.curve polyline { fill: none; stroke-width: 2; }
+.curve circle { fill: var(--table); stroke: var(--pencil); stroke-width: 2; cursor: move; }
+.wheel-row { display: grid; grid-template-columns: 84px 1fr; gap: 12px; align-items: center; }
+.wheel { position: relative; aspect-ratio: 1; border-radius: 50%; cursor: move; touch-action: none; background: radial-gradient(circle, #8d8f94 0, transparent 70%), conic-gradient(from 90deg, #f33, #f3f, #33f, #3ff, #3f3, #ff3, #f33); }
+.wheel i { position: absolute; width: 12px; height: 12px; margin: -6px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #000; }
+.hues { display: flex; gap: 6px; }
+.hues button { flex: 1; aspect-ratio: 1; border: 0; border-radius: 50%; }
+.hues [aria-pressed='true'] { outline: 2px solid var(--ink); outline-offset: 2px; }
+.layers { display: grid; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.layers button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); color: inherit; text-align: left; }
+.layers button[aria-pressed='true'] { border-color: var(--pencil); }
+.layers img { width: 40px; height: 40px; object-fit: contain; border-radius: 4px; background: var(--back); }
+.layers span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

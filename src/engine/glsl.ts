@@ -1,10 +1,12 @@
+import { OPEN_TRANSITIONS } from './openTransitions'
+
 /** Geçiş ve efektlerin ekran kartında çalışan kodları. uv: sol alt 0,0; sağ üst 1,1. */
 export type Shader = { id: string; name: string; group: string; code: string }
 
 /** a(uv): önceki klip, b(uv): sonraki klip, p: 0-1 ilerleme, ratio: en/boy. */
 const T = (id: string, name: string, group: string, code: string): Shader => ({ id, name, group, code: `vec4 run(vec2 uv){${code}}` })
 
-export const TRANSITIONS: Shader[] = [
+const OWN: Shader[] = [
   T('dissolve', 'Erime', 'Temel', 'return mix(a(uv),b(uv),p);'),
   T('black', 'Siyahtan geç', 'Temel', 'return p<.5?mix(a(uv),vec4(0,0,0,1),p*2.):mix(vec4(0,0,0,1),b(uv),p*2.-1.);'),
   T('white', 'Beyazdan geç', 'Temel', 'return p<.5?mix(a(uv),vec4(1),p*2.):mix(vec4(1),b(uv),p*2.-1.);'),
@@ -71,6 +73,9 @@ export const EFFECTS: Shader[] = [
   T('negative', 'Negatif', 'Sanat', 'vec4 c=s(uv);return vec4(mix(c.rgb,c.a-c.rgb,k),c.a);'),
   T('rainbow', 'Gökkuşağı', 'Sanat', 'vec4 c=s(uv);vec3 h=.5+.5*cos(6.283*(uv.x*.5+t*.3+vec3(0,.33,.67)));vec3 o=c.a-(c.a-c.rgb)*(1.-h*.55);return vec4(mix(c.rgb,o,k),c.a);'),
 ]
+
+/** `open`: gl-transitions biçiminde yazılmış geçiş. */
+export const TRANSITIONS: (Shader & { open?: boolean })[] = [...OWN, ...OPEN_TRANSITIONS.map((t) => ({ ...t, open: true }))]
 
 export const COMMON = `
 uniform float p,k,t,ratio; uniform vec2 size;

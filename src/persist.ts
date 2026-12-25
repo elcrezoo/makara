@@ -10,7 +10,7 @@ export type Loaded = { doc: Doc; media: Record<string, Media>; missing: string[]
 
 export function mediaIds(doc: Doc): Set<string> {
   const v = doc.video
-  const ids = [doc.photo?.mediaId, ...(v ? [...v.clips, ...v.overlays, ...v.audio].map((x) => x.mediaId) : []), ...(v?.library ?? [])]
+  const ids = [doc.photo?.mediaId, doc.photo?.backdrop?.mediaId, doc.photo?.original, ...(doc.photo?.layers ?? []).map((x) => x.mediaId), ...(v ? [...v.clips, ...v.overlays, ...v.audio].map((x) => x.mediaId) : []), ...(v?.library ?? [])]
   // Sahnelerin değişkenlerinde geçen fotoğraflar da projenin parçasıdır.
   for (const s of Object.values(v?.scenes ?? {})) ids.push(...Object.values(s.vars).filter((x) => /^[a-z0-9]{6,8}$/.test(x)))
   return new Set(ids.filter((x): x is string => !!x && !v?.scenes[x]))
@@ -59,6 +59,11 @@ export async function load(project: ProjectInfo | null): Promise<Loaded | null> 
   }))
   if (!window.desktop) void pruneFiles(new Set(mediaIds(doc)))
   if (doc.photo && !media[doc.photo.mediaId]) doc.photo = null
+  if (doc.photo) {
+    const p = doc.photo
+    p.layers = p.layers.filter((x) => media[x.mediaId])
+    if (p.backdrop?.mediaId && !media[p.backdrop.mediaId]) p.backdrop = null
+  }
   const v = doc.video
   if (v) {
     const here = (x: { mediaId: string }) => !!media[x.mediaId] || !!v.scenes[x.mediaId]
