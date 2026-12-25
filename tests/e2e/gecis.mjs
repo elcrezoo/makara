@@ -12,7 +12,7 @@ const folder = join(process.env.LOCALAPPDATA, 'Programs', 'makara')
 const exe = join(folder, 'Makara.exe')
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms))
 const version = () => {
-  try { return execFileSync('powershell', ['-NoProfile', '-Command', `(Get-Item '${exe}').VersionInfo.ProductVersion`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() } catch { return '' }
+  try { return execFileSync('powershell', ['-NoProfile', '-Command', `(Get-Item '${exe}').VersionInfo.ProductVersion`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim().replace(/^(\d+\.\d+\.\d+)\.0$/, '$1') } catch { return '' }
 }
 const want = /^version: (.+)$/m.exec(readFileSync('release/latest.yml', 'utf8'))[1].trim()
 const server = createServer((req, res) => {
