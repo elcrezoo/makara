@@ -2,6 +2,7 @@
 // Dış araç istemez: kullandığı dosyaları kendisi üretir. MAKARA_EXE verilirse paketlenmiş uygulamayı dener.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { createServer } from 'node:http'
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
@@ -10,7 +11,9 @@ import { _electron } from 'playwright-core'
 import { rtmpServer } from './rtmp-sunucu.mjs'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
-const out = join(root, 'tests/e2e/out/masaustu')
+// MAKARA_ADIM verilirse yalnız adı uyan adımlar çalışır; MAKARA_CIKTI ile aynı anda birkaç parça koşabilir.
+const only = process.env.MAKARA_ADIM && new RegExp(process.env.MAKARA_ADIM)
+const out = join(root, 'tests/e2e/out', process.env.MAKARA_CIKTI ?? 'masaustu')
 rmSync(out, { recursive: true, force: true })
 mkdirSync(out, { recursive: true })
 const exe = process.env.MAKARA_EXE ?? createRequire(import.meta.url)('electron')
@@ -206,7 +209,7 @@ const steps = {
     await page.evaluate((folder) => localStorage.setItem('tercihler', JSON.stringify({ ...JSON.parse(localStorage.getItem('tercihler') ?? '{}'), folder })), folder)
     await page.reload()
     await page.getByRole('group', { name: 'Bölüm' }).getByRole('button', { name: 'Yayın' }).click()
-    await b('720p').click()
+    await page.locator('label.field', { hasText: /^Görüntü4K/ }).locator('select').selectOption('1280x720')
     // Kamera, zemin ve yazı.
     await b('Kamera').click()
     await page.getByRole('dialog').locator('li button').first().click()
@@ -293,6 +296,80 @@ const steps = {
     const [m, sec] = shown.split(':').slice(1).map(Number)
     assert.ok(Math.abs(clip.out - clip.in - (m * 60 + sec)) < 1.6, `kaydın süresi ${JSON.stringify(clip)} beklenen ${shown}`)
   },
+  async 'stüdyo modu, sohbet, bildirim ve web sayfası'() {
+    const b = (name) => page.getByRole('button', { name, exact: true })
+    const px = (n, x, y) => page.locator('.studio-views canvas').nth(n).evaluate((c, [x, y]) => [...c.getContext('2d').getImageData(c.width * x, c.height * y, 1, 1).data].slice(0, 3), [x, y])
+    const until = async (what, ok, ms = 15000) => {
+      for (const t = Date.now(); !(await ok());) {
+        assert.ok(Date.now() - t < ms, `beklenen olmadı: ${what}`)
+        await page.waitForTimeout(100)
+      }
+    }
+    const web = createServer((_q, r) => { r.setHeader('content-type', 'text/html'); r.end('<style>div{position:absolute;inset:0 50% 0 0;background:#00c8ff}</style><div></div>') })
+    await new Promise((ok) => web.listen(0, '127.0.0.1', ok))
+    const url = `http://127.0.0.1:${web.address().port}/`
+    let irc
+    const sent = []
+    await page.routeWebSocket('wss://irc-ws.chat.twitch.tv:443', (ws) => { irc = ws; ws.onMessage((m) => sent.push(m)) })
+    await page.evaluate(() => localStorage.removeItem('studyo'))
+    await page.reload()
+    await page.getByRole('group', { name: 'Bölüm' }).getByRole('button', { name: 'Yayın' }).click()
+    await page.locator('label.field', { hasText: /^Görüntü4K/ }).locator('select').selectOption('1280x720')
+    await b('Sahne ekle').click()
+    await page.getByRole('button', { name: /^Mola/ }).click()
+    await until('mola sahnesi', async () => (await px(0, 0.02, 0.02))[0] === 42)
+    // Stüdyo modu: hazırlıkta değişen, geçiş yapılmadan yayına çıkmaz.
+    await b('Stüdyo modu').click()
+    await b('Sahne ekle').click()
+    await page.getByRole('button', { name: /^Kapanış/ }).click()
+    await until('hazırlık kapanış olur', async () => (await px(0, 0.02, 0.02))[0] === 16)
+    await page.waitForTimeout(700)
+    assert.deepEqual(await px(1, 0.02, 0.02), [42, 22, 54], 'yayında hâlâ mola olmalı')
+    await page.screenshot({ path: join(out, 'studyo-modu.png') })
+    await page.getByLabel('Sahne geçişi').selectOption('glDoorway')
+    await b('Geçiş yap').click()
+    await until('yayın kapanışa geçer', async () => String(await px(1, 0.02, 0.02)) === '16,19,28')
+    assert.ok(await b('Geçiş yap').isDisabled())
+
+    await b('Sohbet').click()
+    const d = page.getByRole('dialog')
+    await d.getByRole('button', { name: 'Twitch' }).click()
+    await d.getByLabel('Kanal adı').fill('https://twitch.tv/Deneme_Kanal')
+    await d.getByRole('button', { name: 'Sohbeti ekle' }).click()
+    await until('kanala katılır', () => sent.includes('JOIN #deneme_kanal'))
+    irc.send(':tmi.twitch.tv 001\r\n@room-id=1 :tmi.twitch.tv ROOMSTATE #deneme_kanal\r\nPING :tmi.twitch.tv\r\n')
+    for (let i = 0; i < 6; i++) irc.send(`@id=m${i};color=#1E90FF;display-name=İzleyici${i};emotes= :i${i}!i@i PRIVMSG #deneme_kanal :Selam, yayın çok güzel olmuş! Ses de görüntü de tertemiz geliyor ${i}\r\n`)
+    await until('PONG yanıtı', () => sent.includes('PONG :tmi.twitch.tv'))
+    await b('Bildirim').click()
+    await d.getByRole('button', { name: 'Hazır bildirimi ekle' }).click()
+    assert.ok((await px(0, 0.02, 0.18)) !== null)
+    irc.send('@msg-id=resub;msg-param-cumulative-months=7;display-name=Ayşe :tmi.twitch.tv USERNOTICE #deneme_kanal :İyi yayınlar!\r\n')
+    await until('bildirim kutusu görünür', async () => String(await px(0, 0.33, 0.18)) === '31,209,194')
+    await page.waitForTimeout(500)
+    await page.screenshot({ path: join(out, 'studyo-bildirim.png') })
+    // Karede sohbet kutusu: koyu ve yarı saydam, zeminden farklı.
+    await until('sohbet görünür', async () => String(await px(0, 0.2, 0.86)) !== '16,19,28')
+
+    await b('Web sayfası').click()
+    await d.getByLabel('Adres').fill(url)
+    await d.getByRole('button', { name: 'Sayfayı ekle' }).click()
+    await until('web sayfası çizilir', async () => String(await px(0, 0.4, 0.5)) === '0,200,255')
+    assert.notEqual(String(await px(0, 0.7, 0.75)), '255,255,255', 'sayfanın boş yeri saydam olmalı')
+    // Sohbet sayfası pencerede kendi yerine oturur, kapanınca gider.
+    const views = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().flatMap((w) => w.contentView.children.map((v) => [v.webContents?.getURL(), v.getBounds().width, v.getVisible()])))
+    const had = (await views()).length
+    await page.evaluate((u) => window.desktop.chatPlace(u, { x: 10, y: 10, width: 222, height: 200 }), url)
+    await until('sohbet sayfası açılır', async () => (await views()).some(([u, w, v]) => u === url && w === 222 && v))
+    await page.evaluate(() => window.desktop.chatPlace('file:///etc/passwd', null))
+    assert.equal((await views()).length, had, 'izin verilmeyen adres açılmamalı')
+    await page.getByRole('tab', { name: 'Sohbet' }).click()
+    await page.getByRole('button', { name: 'Olaylar' }).click()
+    await page.getByText('7 aydır abone').waitFor()
+    await page.screenshot({ path: join(out, 'studyo-sohbet.png') })
+    await b('Stüdyo modu').click()
+    await until('tek görüntü kalır', async () => (await page.locator('.studio-views canvas').count()) === 1)
+    web.close()
+  },
   async 'duyuru Windows bildirimi olur ve zilde görünür'() {
     await app.evaluate(({ BrowserWindow, Notification }) => {
       globalThis.gelen = []
@@ -329,6 +406,7 @@ const steps = {
 
 let failed = false
 for (const [name, run] of Object.entries(steps)) {
+  if (only && !only.test(name)) continue
   const t = Date.now()
   try {
     await run()

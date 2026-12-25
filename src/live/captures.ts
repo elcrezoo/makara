@@ -1,14 +1,31 @@
+import { toRgba } from '../engine/scenes'
 import { useStudio, type Source } from './state'
 
-type Capture = { ref: string; video?: HTMLVideoElement; image?: ImageBitmap; stream?: MediaStream; dead?: boolean }
+type Capture = { ref: string; video?: HTMLVideoElement; image?: ImageBitmap; page?: CanvasRenderingContext2D; stream?: MediaStream; dead?: boolean }
 
 const problem = (id: string, text?: string) => useStudio.setState((s) => {
   const { [id]: _, ...rest } = s.problems
   return { problems: text ? { ...rest, [id]: text } : rest }
 })
-const keyOf = (s: Pick<Source, 'kind' | 'ref'>) => `${s.kind}|${s.ref}`
+const keyOf = (s: Pick<Source, 'kind' | 'ref' | 'page'>) => `${s.kind}|${s.ref}${s.kind === 'web' ? `|${s.page.w}|${s.page.h}|${s.page.css}` : ''}`
+const LIVE = new Set<Source['kind']>(['screen', 'window', 'camera', 'image', 'web'])
+/** Web sayfalarının kareleri buraya gelir. */
+const pages = new Map<string, Capture>()
+window.desktop?.onWebFrame((id, w, h, data) => {
+  const c = pages.get(id)
+  if (!c) return
+  if (!c.page || c.page.canvas.width !== w || c.page.canvas.height !== h) {
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    c.page = canvas.getContext('2d')!
+  }
+  const pixels = c.page.createImageData(w, h)
+  toRgba(data, pixels.data)
+  c.page.putImageData(pixels, 0, 0)
+})
 const ERROR: Partial<Record<Source['kind'], string>> = {
-  screen: 'Ekran alınamadı.', window: 'Pencere bulunamadı. Açık olduğuna bak, sonra yeniden seç.', camera: 'Kamera açılamadı. Başka bir uygulama kullanıyor olabilir.', image: 'Resim dosyası bulunamadı.',
+  screen: 'Ekran alınamadı.', window: 'Pencere bulunamadı. Açık olduğuna bak, sonra yeniden seç.', camera: 'Kamera açılamadı. Başka bir uygulama kullanıyor olabilir.', image: 'Resim dosyası bulunamadı.', web: 'Sayfa açılamadı. Adresi ve internetini kontrol et.',
 }
 
 /** Sahnelerdeki ekran, pencere, kamera ve resimler. Aynı kaynak birden çok sahnede olsa da bir kez açılır. */
@@ -16,7 +33,7 @@ export class Captures {
   private open = new Map<string, Capture>()
 
   sync(sources: Source[], fps: number) {
-    const want = new Map(sources.filter((s) => s.kind !== 'color' && s.kind !== 'text').map((s) => [keyOf(s), s]))
+    const want = new Map(sources.filter((s) => LIVE.has(s.kind)).map((s) => [keyOf(s), s]))
     for (const [k, c] of this.open) if (!want.has(k)) {
       this.open.delete(k)
       this.release(c)
@@ -39,6 +56,10 @@ export class Captures {
       if (!f) throw new Error('yok')
       c.image = await createImageBitmap(await (await fetch(f.url)).blob())
       return
+    }
+    if (s.kind === 'web') {
+      pages.set(keyOf(s), c)
+      return window.desktop!.webOpen(keyOf(s), s.ref, s.page.w, s.page.h, s.page.css)
     }
     let id = s.ref
     if (s.kind === 'window') {
@@ -65,14 +86,19 @@ export class Captures {
   private release(c: Capture) {
     c.stream?.getTracks().forEach((t) => t.stop())
     c.image?.close()
+    for (const [k, p] of pages) if (p === c) {
+      pages.delete(k)
+      void window.desktop!.webClose(k)
+    }
     if (c.video) c.video.srcObject = null
   }
 
   /** Çizilecek görüntü ve boyutu; henüz hazır değilse null. */
-  get(s: Source): { source: HTMLVideoElement | ImageBitmap; width: number; height: number } | null {
+  get(s: Source): { source: HTMLVideoElement | ImageBitmap | HTMLCanvasElement; width: number; height: number } | null {
     const c = this.open.get(keyOf(s))
     if (!c || c.dead) return null
     if (c.image) return { source: c.image, width: c.image.width, height: c.image.height }
+    if (c.page) return { source: c.page.canvas, width: c.page.canvas.width, height: c.page.canvas.height }
     const v = c.video
     return v && v.readyState >= 2 && v.videoWidth ? { source: v, width: v.videoWidth, height: v.videoHeight } : null
   }

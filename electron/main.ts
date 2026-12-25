@@ -1,4 +1,4 @@
-import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeTheme, Notification, protocol, session, shell } from 'electron'
+import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeTheme, Notification, protocol, session, shell } from 'electron'
 import { randomBytes } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
@@ -8,6 +8,7 @@ import { startUpdates, checkUpdate, installUpdate } from './updates'
 import { startAgentServer } from './agentServer'
 import type { AgentInfo, ProjectInfo } from './bridge'
 import { captureList, guardClose, livePacket, liveSave, liveStart, liveStop, liveTargets, recClose, recOpen, recWrite } from './live'
+import { chatPlace, webClose, webOpen } from './web'
 import type { Packet, StreamInfo } from './rtmp'
 import { closeScene, openScene, sceneFrame, sceneHtml } from './scenes'
 
@@ -293,9 +294,9 @@ function createWindow() {
   win.once('ready-to-show', () => showWhenReady && show())
   guardClose(win, () => busy)
   // Yayın sürerken sayfa yenilenir ya da çökerse sunucudaki yayın açık kalmasın.
-  win.webContents.on('did-start-navigation', (d) => { if (d.isMainFrame && !d.isSameDocument) { busy = ''; liveStop() } })
+  win.webContents.on('did-start-navigation', (d) => { if (d.isMainFrame && !d.isSameDocument) { busy = ''; liveStop(); webClose(); chatPlace(win!, '', null); globalShortcut.unregisterAll() } })
   win.webContents.on('render-process-gone', () => { busy = ''; liveStop() })
-  win.on('closed', () => { win = null })
+  win.on('closed', () => { win = null; webClose() })
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://')) void shell.openExternal(url)
     return { action: 'deny' }
@@ -342,6 +343,14 @@ else {
       },
       captureList, liveTargets, liveSave, liveStop, recOpen, recWrite, recClose,
       liveStart: (ids: string[], info: StreamInfo) => liveStart(ids, info, (id, s) => win?.webContents.send('live', id, s)),
+      chatPlace: (url: string, box: Parameters<typeof chatPlace>[2]) => chatPlace(win!, url, box),
+      webOpen: (id: string, url: string, w: number, h: number, css: string) => webOpen(id, url, w, h, css, (fw, fh, data) => win?.webContents.send('web:frame', id, fw, fh, data)),
+      webClose,
+      /** Oyun gibi başka bir pencere öndeyken de çalışan kısayollar. Alınamayanları döndürür. */
+      hotkeys: (keys: string[]) => {
+        globalShortcut.unregisterAll()
+        return keys.filter((k) => !globalShortcut.register(k, () => win?.webContents.send('hotkey', k)))
+      },
       setBusy: (what: string) => { busy = String(what) },
       sceneOpen: openScene, sceneFrame, sceneClose: closeScene,
     }

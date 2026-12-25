@@ -23,6 +23,15 @@ export type Desktop = {
   recOpen(folder: string): Promise<{ id: number; path: string }>
   recWrite(id: number, position: number, data: Uint8Array): Promise<void>
   recClose(id: number): Promise<void>
+  /** Platformun sohbet sayfasını pencerede bu alana koyar. `box` boşsa gizler, `url` boşsa kapatır. */
+  chatPlace(url: string, box: { x: number; y: number; width: number; height: number } | null): Promise<void>
+  /** Web sayfasını saydam zeminle görünmeden çizer; kareler `onWebFrame` ile BGRA gelir. */
+  webOpen(id: string, url: string, width: number, height: number, css: string): Promise<void>
+  webClose(id?: string): Promise<void>
+  onWebFrame(fn: (id: string, width: number, height: number, data: Uint8Array) => void): void
+  /** Bütün bilgisayarda geçerli kısayollar; başka uygulamanın tuttuklarını döndürür. */
+  hotkeys(keys: string[]): Promise<string[]>
+  onHotkey(fn: (key: string) => void): void
   /** Kapatmadan önce sorulması gereken iş; boşsa sorulmaz. */
   setBusy(what: string): Promise<void>
   pathOf(file: File): string

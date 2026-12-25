@@ -12,7 +12,7 @@ export async function sceneKey(s: Scene, aspect: Aspect): Promise<string> {
 }
 
 /** Chrome önceden çarpılmış BGRA verir; tuval düz RGBA ister. */
-function toRgba(src: Uint8Array, out: Uint8ClampedArray) {
+export function toRgba(src: Uint8Array, out: Uint8ClampedArray) {
   for (let i = 0; i < out.length; i += 4) {
     const a = src[i + 3]
     if (a === 255) {

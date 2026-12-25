@@ -35,7 +35,7 @@ Bir şablon seç, yazılarını değiştir, fotoğraf ve videolarını ver. Maka
 | **Kesme** | Fotoğrafta arka plan silme, yeşil ve mavi perde, 6 maske, yüz ve plaka gizleme |
 | **Ses** | Çok kanallı müzik, 20 ses efekti, dengeleyici, ses kaydı, konuşurken müziği kısma, ses değiştirme |
 | **Fotoğraf** | Filtre, renk, efekt, kırpma, ufuk düzeltme, katmanlar ve karışım modları, leke silme, klonlama, arka plan değiştirme, üzerine çizme, yazı, çerçeve, 9 fotoğrafa kadar kolaj |
-| **Ekran kaydı ve yayın** | Ekran, pencere, kamera, resim ve yazıdan sahneler; mikrofon ve bilgisayar sesi; YouTube, Twitch ve Kick'e aynı anda canlı yayın, o sırada kayıt |
+| **Ekran kaydı ve yayın** | Ekran, pencere, kamera, resim ve yazıdan sahneler; mikrofon ve bilgisayar sesi; YouTube, Twitch ve Kick'e aynı anda canlı yayın, o sırada kayıt; stüdyo modu, sohbet, ekran bildirimleri, web sayfası kaynağı, 4K'ya kadar görüntü |
 | **Kayıt** | 4K'ya kadar MP4, GIF, yalnız ses (WAV), JPG, PNG, WebP |
 
 <img src="docs/gorsel/acik.jpg" alt="Açık görünümde çerçeve seçimi">

@@ -101,6 +101,15 @@ export class Mixer {
     }, () => { if (s.want === want) problem(error) })
   }
 
+  /** Bildirim sesi: sen de duyarsın. Bilgisayar sesi zaten alınıyorsa karışıma ikinci kez eklenmez. */
+  async play(file: Blob) {
+    const node = this.ctx.createBufferSource()
+    node.buffer = await this.ctx.decodeAudioData(await file.arrayBuffer())
+    node.connect(this.ctx.destination)
+    if (!this.strips.system.input) node.connect(this.bus)
+    node.start()
+  }
+
   /** Ses düzeyi, 0 ile 1 arasında; -60 dB sessiz sayılır. */
   level(id: 'mic' | 'system') {
     const { meter } = this.strips[id]

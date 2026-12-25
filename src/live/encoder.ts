@@ -3,7 +3,6 @@ import {
 } from 'mediabunny'
 import { RATE } from './audio'
 
-export const AUDIO_KBPS = 160
 type Meta<T> = T | undefined
 export type Sink = {
   video(p: EncodedPacket, meta: Meta<EncodedVideoChunkMetadata>): void
@@ -12,6 +11,14 @@ export type Sink = {
 const bytes = (d: AllowSharedBufferSource) => (ArrayBuffer.isView(d) ? new Uint8Array(d.buffer as ArrayBuffer, d.byteOffset, d.byteLength) : new Uint8Array(d as ArrayBuffer)).slice()
 
 /** Görüntüyü ve sesi bir kez sıkıştırır; kayıt ve bütün yayınlar aynı paketleri kullanır. */
+export type EncoderOptions = { width: number; height: number; fps: number; kbps: number; audioKbps: number; encoder: 'auto' | 'gpu' | 'cpu' }
+/** Boyut ve kare hızına yeten en düşük H.264 düzeyi. */
+function levelOf(width: number, height: number, fps: number) {
+  const blocks = Math.ceil(width / 16) * Math.ceil(height / 16)
+  const rate = blocks * fps
+  return blocks <= 3600 && rate <= 108000 ? '1f' : blocks <= 8192 && rate <= 245760 ? '28' : blocks <= 8704 && rate <= 522240 ? '2a' : blocks <= 22080 && rate <= 589824 ? '32' : blocks <= 36864 && rate <= 983040 ? '33' : '34'
+}
+
 export class Encoder {
   private output = new Output({ format: new Mp4OutputFormat({ fastStart: 'fragmented' }), target: new NullTarget() })
   private video: VideoSampleSource
@@ -29,10 +36,10 @@ export class Encoder {
   readonly ready: Promise<{ avc: Uint8Array; aac: Uint8Array }>
   private known!: (v: { avc: Uint8Array; aac: Uint8Array }) => void
 
-  private constructor(private fps: number, kbps: number, hardware: boolean, private fail: (e: Error) => void) {
+  private constructor(private fps: number, kbps: number, audioKbps: number, hardware: HardwareAcceleration, codec: string, private fail: (e: Error) => void) {
     this.ready = new Promise((ok) => { this.known = ok })
     this.video = new VideoSampleSource({
-      codec: 'avc', bitrate: kbps * 1000, bitrateMode: 'constant', latencyMode: 'realtime', keyFrameInterval: 2, hardwareAcceleration: hardware ? 'prefer-hardware' : 'no-preference',
+      codec: 'avc', bitrate: kbps * 1000, bitrateMode: 'constant', latencyMode: 'realtime', keyFrameInterval: 2, hardwareAcceleration: hardware, fullCodecString: codec,
       onEncodedPacket: (p, m) => {
         if (m?.decoderConfig) this.vMeta = m
         this.check()
@@ -40,7 +47,7 @@ export class Encoder {
       },
     })
     this.sound = new AudioSampleSource({
-      codec: 'aac', bitrate: AUDIO_KBPS * 1000,
+      codec: 'aac', bitrate: audioKbps * 1000,
       onEncodedPacket: (p, m) => {
         if (m?.decoderConfig) this.aMeta = m
         this.check()
@@ -51,16 +58,19 @@ export class Encoder {
     this.output.addAudioTrack(this.sound)
   }
 
-  static async create(width: number, height: number, fps: number, kbps: number, fail: (e: Error) => void) {
-    if (!(await canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: RATE, bitrate: AUDIO_KBPS * 1000 }))) {
+  static async create({ width, height, fps, kbps, audioKbps, encoder }: EncoderOptions, fail: (e: Error) => void) {
+    if (!(await canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: RATE, bitrate: audioKbps * 1000 }))) {
       const { registerAacEncoder } = await import('@mediabunny/aac-encoder')
       registerAacEncoder()
     }
-    const base = { codec: height * width > 1280 * 720 ? 'avc1.64002a' : 'avc1.640020', width, height, framerate: fps, bitrate: kbps * 1000, bitrateMode: 'constant' as const, latencyMode: 'realtime' as const }
+    const base = { codec: `avc1.6400${levelOf(width, height, fps)}`, width, height, framerate: fps, bitrate: kbps * 1000, bitrateMode: 'constant' as const, latencyMode: 'realtime' as const }
     const can = async (hardwareAcceleration: HardwareAcceleration) => !!(await VideoEncoder.isConfigSupported({ ...base, hardwareAcceleration }).catch(() => null))?.supported
-    const hardware = await can('prefer-hardware')
-    if (!hardware && !(await can('no-preference'))) throw new Error('Bu bilgisayar H.264 görüntü hazırlayamıyor. Ekran kartı sürücünü güncelle.')
-    const e = new Encoder(fps, kbps, hardware, fail)
+    const order: HardwareAcceleration[] = encoder === 'cpu' ? ['prefer-software', 'no-preference'] : ['prefer-hardware', 'no-preference']
+    let mode: HardwareAcceleration | undefined
+    for (const h of order) if (!mode && (await can(h))) mode = h
+    if (!mode) throw new Error('Bu bilgisayar seçtiğin görüntü boyutunu ve kare hızını hazırlayamıyor. Daha düşük bir ayar seç ya da ekran kartı sürücünü güncelle.')
+    if (encoder === 'gpu' && mode !== 'prefer-hardware') throw new Error('Ekran kartın bu ayarı hazırlayamıyor. Kodlayıcıyı Otomatik yap.')
+    const e = new Encoder(fps, kbps, audioKbps, mode, base.codec, fail)
     await e.output.start()
     e.started = true
     return e
