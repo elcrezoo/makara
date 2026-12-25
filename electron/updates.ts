@@ -15,9 +15,19 @@ export function startUpdates(fn: (u: UpdateState) => void) {
   autoUpdater.autoInstallOnAppQuit = true
   autoUpdater.on('checking-for-update', () => tell({ state: 'checking' }))
   autoUpdater.on('update-not-available', () => tell({ state: 'none' }))
-  autoUpdater.on('update-available', (i) => tell({ state: 'downloading', version: i.version }))
-  autoUpdater.on('download-progress', (p) => tell({ state: 'downloading', progress: p.percent }))
-  autoUpdater.on('update-downloaded', (i) => tell({ state: 'ready', version: i.version }))
+  // Sonraki denetimler inmiş sürümü yeniden bulur; aynı sürüm ikinci kez haber verilmez.
+  let ready = ''
+  let found = ''
+  autoUpdater.on('update-available', (i) => {
+    found = i.version
+    if (found !== ready) tell({ state: 'downloading', version: found })
+  })
+  autoUpdater.on('download-progress', (p) => { if (found !== ready) tell({ state: 'downloading', progress: p.percent }) })
+  autoUpdater.on('update-downloaded', (i) => {
+    if (i.version === ready) return
+    ready = i.version
+    tell({ state: 'ready', version: ready })
+  })
   autoUpdater.on('error', () => tell({ state: 'error' }))
   // İnen sürüm hazırken yeniden bakmak onu baştan indirmez; daha yenisi çıktıysa o iner.
   let last = Date.now()

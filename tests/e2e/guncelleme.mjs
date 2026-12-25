@@ -11,9 +11,13 @@ const path = (p) => join(process.cwd(), 'release', p)
 const config = path('win-unpacked/resources/app-update.yml')
 const before = readFileSync(config, 'utf8')
 const latest = readFileSync(new URL('latest.yml', release), 'utf8').replace(/^version: .*/m, 'version: 99.0.0')
+let seen = 0
 const server = createServer((req, res) => {
   const name = basename(decodeURIComponent(new URL(req.url, 'http://x').pathname))
-  if (name === 'latest.yml') return res.end(latest)
+  if (name === 'latest.yml') {
+    seen++
+    return res.end(latest)
+  }
   if (!/^Makara-Kurulum-[\d.]+\.exe$/.test(name)) return res.writeHead(404).end()
   res.writeHead(200, { 'content-length': statSync(path(name)).size })
   createReadStream(path(name)).pipe(res)
@@ -36,6 +40,13 @@ try {
   await page.getByRole('button', { name: '99.0.0 sürümüne geç' }).waitFor({ timeout: 90000 })
   assert.ok((await app.evaluate(() => globalThis.gelen)).includes('Makara 99.0.0 hazır'))
   console.log('geçti  yeni sürüm bulunur, iner ve bildirilir')
+  const asked = seen
+  await page.evaluate(() => window.desktop.checkUpdate())
+  await page.waitForTimeout(8000)
+  assert.ok(seen > asked, 'ikinci denetim sunucuya sormalı')
+  assert.equal((await app.evaluate(() => globalThis.gelen)).filter((t) => t === 'Makara 99.0.0 hazır').length, 1)
+  assert.ok(await page.getByRole('button', { name: '99.0.0 sürümüne geç' }).isVisible())
+  console.log('geçti  yeniden denetlemek aynı sürümü ikinci kez bildirmez')
 } catch (e) {
   code = 1
   console.log('KALDI ', e.stack)
