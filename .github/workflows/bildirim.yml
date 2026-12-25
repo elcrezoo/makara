@@ -1,11 +1,11 @@
-# Actions sayfasından doldurulan formu duyuru listesine ekler. Açık olan uygulamalar en geç iki saat içinde bildirir.
+# Actions sayfasından doldurulan formu duyuru listesine ekler. Açık olan uygulamalar en geç yirmi dakika içinde bildirir.
 name: Bildirim gönder
 on:
   workflow_dispatch:
     inputs:
       baslik: { description: Başlık, required: true, type: string }
       metin: { description: Kısa metin, required: true, type: string }
-      baglanti: { description: "Bağlantı (isteğe bağlı, https:// ile)", required: false, type: string }
+      baglanti: { description: "Tıklanınca açılacak site adresi (yoksa boş bırak)", required: false, type: string }
 permissions:
   contents: write
 concurrency: bildirim
@@ -23,8 +23,13 @@ jobs:
           KIM_ID: ${{ github.actor_id }}
         run: |
           node -e '
-            const fs = require("fs"), f = "bildirim/bildirimler.json", { BASLIK, METIN, BAGLANTI } = process.env
-            if (BAGLANTI && !BAGLANTI.startsWith("https://")) throw new Error("Bağlantı https:// ile başlamalı")
+            const fs = require("fs"), f = "bildirim/bildirimler.json", BASLIK = process.env.BASLIK.trim(), METIN = process.env.METIN.trim()
+            let BAGLANTI = process.env.BAGLANTI.trim()
+            if (/^[^\s\/]+\.[^\s]+$/.test(BAGLANTI)) BAGLANTI = "https://" + BAGLANTI
+            if (BAGLANTI && !/^https:\/\/\S+$/.test(BAGLANTI)) {
+              console.log("::warning::Bağlantı alanındaki yazı bir site adresi değil, bildirim bağlantısız gönderildi.")
+              BAGLANTI = ""
+            }
             const list = JSON.parse(fs.readFileSync(f, "utf8")), tarih = new Date().toISOString()
             list.unshift({ id: "d" + Date.now(), baslik: BASLIK, metin: METIN, tarih, ...(BAGLANTI ? { baglanti: BAGLANTI } : {}) })
             fs.writeFileSync(f, JSON.stringify(list.slice(0, 50), null, 2) + "\n")
