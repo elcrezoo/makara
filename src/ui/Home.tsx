@@ -5,7 +5,8 @@ import { ASPECT_SIZE, type Aspect } from '../model'
 import { addToVideo, openFiles, openProject, replacePhoto, startBlank, useStore } from '../store'
 import { FileButton } from './controls'
 import { Sponsor } from './Sponsor'
-import { Templates } from './Templates'
+import { CollageDialog } from './CollageDialog'
+import { PhotoTemplates, Templates } from './Templates'
 
 const when = new Intl.DateTimeFormat('tr', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
 const USE: Record<Aspect, string> = { '9:16': 'Reels, TikTok, Shorts', '4:5': 'Instagram akışı', '1:1': 'Kare gönderi', '16:9': 'YouTube' }
@@ -15,6 +16,7 @@ export function Home({ mode }: { mode: 'photo' | 'video' | null }) {
   const [projects, setProjects] = useState<ProjectInfo[]>([])
   const load = () => void window.desktop?.listProjects().then(setProjects)
   useEffect(() => { if (!mode) load() }, [mode])
+  const [collage, setCollage] = useState(false)
   const accept = mode === 'photo' ? 'image/*' : 'video/*,image/*,audio/*'
   return (
     <main className="start">
@@ -27,6 +29,7 @@ export function Home({ mode }: { mode: 'photo' | 'video' | null }) {
             onFiles={(f) => void (mode === 'video' ? addToVideo(f) : mode === 'photo' ? replacePhoto(f) : openFiles(f))}
           >Dosya seç</FileButton>
           {canRestore && !mode && <button className="btn big" onClick={() => void openProject(null)}>Son çalışmaya devam et</button>}
+          {mode !== 'video' && <button className="btn big" onClick={() => setCollage(true)}>Kolaj yap</button>}
         </div>
         {window.desktop && mode !== 'photo' && (
           <div className="formats" role="group" aria-label="Boş video">
@@ -51,8 +54,10 @@ export function Home({ mode }: { mode: 'photo' | 'video' | null }) {
           </section>
         )}
         {mode !== 'photo' && <Templates />}
+        {mode !== 'video' && <PhotoTemplates />}
         <Sponsor place="ana" />
       </div>
+      {collage && <CollageDialog onClose={() => setCollage(false)} />}
     </main>
   )
 }

@@ -3,10 +3,11 @@ import { grabFrame, mixAudio } from './engine/exportVideo'
 import { beatsOf } from './engine/listen'
 import { SOUNDS, soundFile, wav } from './engine/sounds'
 import { applyStyle } from './engine/textStyles'
+import { qrFile } from './qr'
 import { SHAPES, shapeFile } from './shapes'
 import { newAudio, newClip, newText, uid, type AudioItem, type Border, type Clip, type Overlay, type TextLayer } from './model'
 import { addOverlay, edit, editAudio, editClip, editOverlay, editPhoto, editVideo, findItem, importBlob, textsOf, useStore } from './store'
-import { clipAt, clipLength, fitToBeats, localTime, place, splitAt, videoLength } from './timeline'
+import { clipAt, clipLength, fitToBeats, localTime, place, splitAt, videoLength, rampClip } from './timeline'
 
 /** Arayüzdeki araçların belge üzerindeki işleri. */
 const get = useStore.getState
@@ -66,6 +67,26 @@ export function transitionEverywhere() {
 /** Aynı çerçeve yeniden seçilince kalkar. */
 export function setFrame(key: string | null, frame: Border) {
   edit(key, (d) => { const x = d.mode === 'photo' ? d.photo : d.video; if (x) x.frame = frame })
+}
+
+export function speedRamp(id: string, ramp: string) {
+  const c = get().doc.video?.clips.find((x) => x.id === id)
+  if (!c) return
+  if (c.keys.length) return set({ error: 'Hız eğrisi için önce klibin anahtar karelerini kaldır.' })
+  const parts = rampClip(c, ramp)
+  if (!parts) return set({ error: 'Klip hız eğrisi için çok kısa. En az bir saniyelik bir klip seç.' })
+  editVideo(null, (v) => { v.clips.splice(v.clips.findIndex((x) => x.id === id), 1, ...parts) })
+}
+
+export async function addQr(text: string) {
+  try {
+    const m = await importBlob('QR kod.png', await qrFile(text))
+    if (!m) return
+    const o = addOverlay(m)
+    editOverlay(null, o, (x) => { x.scale = 0.4; x.enter = 'pop' })
+  } catch {
+    set({ error: 'QR kod oluşturulamadı. Metin çok uzun olabilir.' })
+  }
 }
 
 const lastSecond = () => Math.max(0, videoLength(get().doc.video!))

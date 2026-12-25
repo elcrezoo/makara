@@ -1,8 +1,7 @@
 import { Activity, ArrowDown, ArrowUp, Diamond, Eraser, Ear, FlipHorizontal2, Layers, RotateCw, Scissors, Snowflake, SkipBack, SkipForward, Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import {
-  beatTimes, clipToOverlay, cutToBeats, detachAudio, editTarget, freeze, isOverlay, markBeats, overlayToClip, removeBackground, reorderOverlay, startOfItem, target,
-} from '../actions'
+  beatTimes, clipToOverlay, cutToBeats, detachAudio, editTarget, freeze, isOverlay, markBeats, overlayToClip, removeBackground, reorderOverlay, startOfItem, target, speedRamp } from '../actions'
 import { ANIMS, LOOPS } from '../engine/anim'
 import { TRANSITIONS } from '../engine/glsl'
 import type { Media } from '../engine/media'
@@ -14,7 +13,7 @@ import {
   clamp, type AudioItem, type Blend, type Clip, type Ease, type Fit, type Look, type Mask, type Motion, type Overlay, type TextLayer, type VideoDoc,
 } from '../model'
 import { deleteSelected, editAudio, editClip, editOverlay, editPhoto, editText, editVideo, findItem, textsOf, useStore, type Tab } from '../store'
-import { formatTime, itemLength, overlayEnd, videoLength } from '../timeline'
+import { formatTime, itemLength, overlayEnd, videoLength, RAMPS } from '../timeline'
 import { Choice, Select, Slider, Swatches } from './controls'
 import { AdjustPanel } from './Panels'
 import { SceneSettings } from './ScenePanel'
@@ -149,6 +148,12 @@ function Playback({ item, media, upd }: { item: Clip | Overlay; media: Media; up
   return (
     <>
       <Choice label="Hız" value={item.speed} options={SPEEDS.map((v) => ({ value: v, label: `${v.toLocaleString('tr')}x` }))} onChange={(v) => upd(null, (c) => { c.speed = v })} />
+      {'fit' in item && (
+        <div className="choice" role="group" aria-label="Hız eğrisi">
+          <span className="choice-label">Hız eğrisi, klibi hızları farklı parçalara böler</span>
+          <div className="segments">{RAMPS.map((r) => <button key={r.id} onClick={() => speedRamp(item.id, r.id)}>{r.name}</button>)}</div>
+        </div>
+      )}
       {media.hasAudio && (
         <>
           <Slider label="Ses" value={Math.round(item.volume * 100)} min={0} max={200} reset={100} format={percent} onChange={(v) => upd('volume', (c) => { c.volume = v / 100 })} />
@@ -402,6 +407,7 @@ function TextSettings({ t, video, tab }: { t: TextLayer; video: VideoDoc | null;
       <Choice label="Hizalama" value={t.align} options={[{ value: 'left', label: 'Sola' }, { value: 'center', label: 'Ortaya' }, { value: 'right', label: 'Sağa' }]} onChange={(v) => upd(null, (x) => { x.align = v })} />
       <Slider label="Harf arası" value={Math.round(t.spacing * 100)} min={-10} max={60} onChange={(v) => upd('ls', (x) => { x.spacing = v / 100 })} />
       <Slider label="Satır arası" value={Math.round(t.lineHeight * 100)} min={80} max={220} reset={115} onChange={(v) => upd('lh', (x) => { x.lineHeight = v / 100 })} />
+      <Slider label="Eğri" value={t.curve} min={-100} max={100} onChange={(v) => upd('curve', (x) => { x.curve = v })} />
       <button className="btn wide" aria-pressed={t.upper} onClick={() => upd(null, (x) => { x.upper = !t.upper })}>Büyük harf</button>
       {video && length > 0.4 && (
         <>

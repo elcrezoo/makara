@@ -15,7 +15,7 @@ const FIELDS = `Efekt, geçiş, animasyon, yazı stili, ses efekti ve yazı tipi
 - katman: klipteki in, out, speed, volume ve görünüm alanları; ayrıca start, x, y (merkez, 0-1), scale (1 = kareye tam sığar), rotation (derece), opacity (0-1), blend (normal|screen|multiply|overlay|lighten|darken|add|difference), enter, exit
 - ses: start, in, out, volume (0-2), fadeIn, fadeOut (saniye), voice
 - keys (klip, katman, yazı): anahtar kareler [{t: öğenin başından saniye, ease: smooth|linear|in|out, ...değerler}]. Klipte zoom, focusX, focusY; katmanda x, y, scale, rotation, opacity; yazıda x, y, size, rotation, opacity. Verilmeyen değer öğenin kendi değeridir. Boş liste hareketi kaldırır.
-- yazı: text, preset (hazır stil), font, size (kısa kenara oran, 0.02-0.5), color (#rrggbb), align (left|center|right), spacing (harf arası), lineHeight, upper, x, y (merkez, 0-1), rotation, opacity, start, end, enter, exit, loop, highlight (söylenen kelimenin rengi)`
+- yazı: text, preset (hazır stil), font, size (kısa kenara oran, 0.02-0.5), color (#rrggbb), align (left|center|right), spacing (harf arası), curve (-100..100, kemer), lineHeight, upper, x, y (merkez, 0-1), rotation, opacity, start, end, enter, exit, loop, highlight (söylenen kelimenin rengi)`
 
 export const TOOLS: Tool[] = [
   { name: 'get_project', description: 'Açık projeyi özetler: kare oranı, süre, tüm klip, katman, yazı, ses ve sahneler; kimlikleri ve zaman çizgisindeki yerleriyle. İşe bununla başla.', input: obj({}) },

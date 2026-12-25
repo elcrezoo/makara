@@ -1,6 +1,6 @@
-import { AudioLines, Captions, CirclePlay, Clapperboard, Crop, Film, Frame, Layers, Mic, Music2, Plus, Sparkles, Square, Sticker, Type, Wand2, Blend } from 'lucide-react'
+import { AudioLines, Captions, CirclePlay, Clapperboard, Crop, Film, Frame, Layers, Mic, Music2, Plus, QrCode, Sparkles, Square, Sticker, Type, Wand2, Blend } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { addShape, addSound, addSticker, addStyledText, cutClip, record, setEffect, setFrame, setTransition, target, transitionEverywhere, type Recording } from '../actions'
+import { addQr, addShape, addSound, addSticker, addStyledText, cutClip, record, setEffect, setFrame, setTransition, target, transitionEverywhere, type Recording } from '../actions'
 import { FRAMES, drawBorder } from '../engine/frames'
 import { fx } from '../engine/fx'
 import { EFFECTS, TRANSITIONS } from '../engine/glsl'
@@ -8,14 +8,14 @@ import type { Media } from '../engine/media'
 import { SOUNDS, soundFile } from '../engine/sounds'
 import { drawText, loadFonts } from '../engine/text'
 import { TEXT_STYLES, applyStyle } from '../engine/textStyles'
-import { newText, type Border, type Effect, type Look, type VideoDoc } from '../model'
+import { newText, type Bar, type Border, type Effect, type Look, type VideoDoc } from '../model'
 import { addClips, addOverlay, addToVideo, editClip, editPhoto, editVideo, useStore, type Lib } from '../store'
 import { formatTime } from '../timeline'
 import { editTarget } from '../actions'
 import { SHAPES, STICKERS, shapeUrl } from '../shapes'
 import { CaptionDialog } from './CaptionDialog'
 import { ContactSheet, Mark } from './ContactSheet'
-import { FileButton, Slider, Swatches } from './controls'
+import { Choice, FileButton, Slider, Swatches } from './controls'
 import { CropPanel } from './Panels'
 import { Preview, THUMB, useThumbs } from './Preview'
 import { SceneGallery } from './ScenePanel'
@@ -153,10 +153,15 @@ export function useStyleFonts() {
 
 function StickerLib({ video }: { video: boolean }) {
   const [color, setColor] = useState('#d6281f')
+  const [link, setLink] = useState('')
   return (
     <>
       {video && (
         <>
+          <form className="row" onSubmit={(e) => { e.preventDefault(); if (link.trim()) void addQr(link.trim()).then(() => setLink('')) }}>
+            <input type="text" aria-label="QR kodun bağlantısı veya metni" placeholder="QR kod için bağlantı" value={link} onChange={(e) => setLink(e.target.value)} />
+            <button className="btn" disabled={!link.trim()}><QrCode />Ekle</button>
+          </form>
           <h3>Şekiller</h3>
           <Swatches value={color} onPick={setColor} onDrag={setColor} label="Şekil rengi" />
           <div className="tiles four" role="group" aria-label="Şekiller">
@@ -190,6 +195,7 @@ function FrameLib({ frame }: { frame: Border }) {
           <button className="btn wide" onClick={() => setFrame(null, null)}>Çerçeveyi kaldır</button>
         </>
       ) : <p className="hint">Çerçeve {doc.mode === 'photo' ? 'fotoğrafın' : 'videonun'} tamamını sarar, yazılar üstünde kalır.</p>}
+      {doc.mode === 'video' && doc.video && <ProgressBar bar={doc.video.bar} />}
       {groups(FRAMES).map(([g, list]) => (
         <div key={g}>
           <h3>{g}</h3>
@@ -206,6 +212,21 @@ function FrameLib({ frame }: { frame: Border }) {
           </div>
         </div>
       ))}
+    </>
+  )
+}
+
+function ProgressBar({ bar }: { bar: Bar }) {
+  const set = (key: string | null, b: Bar) => editVideo(key, (v) => { v.bar = b })
+  return (
+    <>
+      <Choice label="İlerleme çubuğu" value={!bar ? 'yok' : bar.top ? 'ust' : 'alt'} onChange={(v) => set(null, v === 'yok' ? null : { color: '#d6281f', size: 0.014, ...bar, top: v === 'ust' })} options={[{ value: 'yok', label: 'Yok' }, { value: 'ust', label: 'Üstte' }, { value: 'alt', label: 'Altta' }]} />
+      {bar && (
+        <>
+          <Swatches label="Çubuk rengi" value={bar.color} onPick={(color) => set(null, { ...bar, color })} onDrag={(color) => set('bar-color', { ...bar, color })} />
+          <Slider label="Çubuk kalınlığı" value={Math.round(bar.size * 1000)} min={4} max={50} reset={14} onChange={(v) => set('bar-size', { ...bar, size: v / 1000 })} />
+        </>
+      )}
     </>
   )
 }

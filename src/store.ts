@@ -11,7 +11,7 @@ import { applyStyle } from './engine/textStyles'
 import { splitKeys } from './keys'
 import { usePrefs } from './prefs'
 import { TEMPLATES } from './scene'
-import { buildTemplate, type Template } from './templates'
+import { buildPhoto, buildTemplate, type PhotoTemplate, type Template } from './templates'
 import { SOUNDS, soundFile } from './engine/sounds'
 import { clipAt, clipsLength, moveClip, overlayEnd, parseSubtitles, splitAt, splitItem, videoLength } from './timeline'
 
@@ -306,6 +306,26 @@ function openPhoto(m: Media) {
   if (get().doc.photo) edit(null, (d) => { d.photo = photo })
   else fill({ photo })
   set({ textId: null, lib: 'filter' })
+}
+
+/** Uygulamanın ürettiği görüntüyü (kolaj gibi) fotoğraf düzenleyicide açar. */
+export async function openImage(blob: Blob, name: string) {
+  await needProject(name)
+  const m = await importBlob(`${name}.jpg`, blob)
+  if (m) openPhoto(m)
+}
+
+/** Fotoğraf şablonu: seçilen fotoğrafı ölçüsüne kırpar, yazılarını ve çerçevesini koyar. */
+export async function startPhotoTemplate(t: PhotoTemplate, file: File, words: string[]) {
+  await needProject(t.name)
+  const [m] = await importFiles([file])
+  if (m?.kind !== 'image') {
+    if (m) set({ error: `${m.name} bir fotoğraf değil.` })
+    return
+  }
+  setMode('photo')
+  fill({ photo: buildPhoto(t, m, words) })
+  set({ textId: null, lib: 'text' })
 }
 
 export async function replacePhoto(files: File[]) {

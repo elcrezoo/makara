@@ -275,6 +275,19 @@ dialog.template[open] { display: grid; grid-template-columns: auto minmax(0, 1fr
 .template-view { display: grid; justify-items: center; max-width: 380px; }
 .template-view canvas { display: block; max-width: 100%; max-height: min(420px, 60dvh); border-radius: 3px; }
 
+dialog.collage[open] { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; align-items: center; width: min(860px, calc(100vw - 24px)); }
+.collage-view { position: relative; justify-self: center; height: min(520px, 66dvh); max-width: 100%; }
+.collage-view canvas { width: 100%; height: 100%; display: block; }
+.collage-view button { position: absolute; }
+.collage-view button:hover { background: #fff3; }
+.collage-view button[aria-pressed='true'] { box-shadow: inset 0 0 0 4px var(--pencil); }
+.collage-view p { position: absolute; inset: 0; display: grid; place-items: center; color: #555; }
+.collage .tiles.four { grid-template-columns: repeat(6, 1fr); margin: 0; }
+.collage .tiles svg { display: block; width: 100%; fill: var(--mid); }
+.collage .tiles button[aria-pressed='true'] svg { fill: var(--pencil); }
+.library form input { flex: 1; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--lift); }
+.library form .btn { flex: none; }
+
 .sponsor { position: relative; flex: none; display: flex; align-items: center; gap: 14px; margin-top: auto; padding: 22px 44px 12px 14px; border: 1px solid var(--line); border-radius: 5px; background: var(--raised); }
 .sponsor img { width: 52px; height: 52px; max-height: none; border-radius: 4px; background: none; object-fit: cover; flex: none; }
 .sponsor div { flex: 1; }
@@ -351,7 +364,7 @@ progress { width: 100%; height: 8px; accent-color: var(--ink); }
   .start { grid-template-columns: 1fr; grid-auto-rows: max-content; overflow-y: auto; }
   .start-main, .start-side { overflow: visible; padding: 28px 20px; }
   .sponsor { flex-wrap: wrap; }
-  dialog.template[open] { grid-template-columns: 1fr; justify-items: center; }
+  dialog.collage[open], dialog.template[open] { grid-template-columns: 1fr; justify-items: center; }
   dialog.settings[open] { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
   .settings nav { grid-row: auto; flex-direction: row; padding: 8px; }
   .only-narrow { display: inline-flex; }

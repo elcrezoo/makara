@@ -53,6 +53,8 @@ export type TextLayer = {
   /** Harf arası, harf boyuna oranla. */
   spacing: number
   lineHeight: number
+  /** -100..100: yazıyı aşağı veya yukarı kemer yapar. */
+  curve: number
   upper: boolean
   x: number
   y: number
@@ -78,6 +80,9 @@ export type Blend = 'normal' | 'screen' | 'multiply' | 'overlay' | 'lighten' | '
 
 /** Bütün görüntünün üstüne çizilen çerçeve. */
 export type Border = { id: string; color: string } | null
+
+/** İzleyene ne kadar kaldığını gösteren çubuk. */
+export type Bar = { color: string; top: boolean; size: number } | null
 
 export type PhotoDoc = { mediaId: string; look: Look; geometry: Geometry; effects: Effect[]; texts: TextLayer[]; frame: Border }
 
@@ -151,7 +156,7 @@ export type Scene = { id: string; name: string; html: string; vars: Record<strin
 
 export type Aspect = '9:16' | '4:5' | '1:1' | '16:9'
 
-export type VideoDoc = { aspect: Aspect; clips: Clip[]; overlays: Overlay[]; texts: TextLayer[]; audio: AudioItem[]; scenes: Record<string, Scene>; library: string[]; frame: Border }
+export type VideoDoc = { aspect: Aspect; clips: Clip[]; overlays: Overlay[]; texts: TextLayer[]; audio: AudioItem[]; scenes: Record<string, Scene>; library: string[]; frame: Border; bar: Bar }
 
 export type Doc = { mode: 'photo' | 'video'; photo: PhotoDoc | null; video: VideoDoc | null }
 
@@ -177,7 +182,7 @@ const SOFT_SHADOW = { color: '#000000', blur: 0.22, x: 0, y: 0.04 }
 
 export const newText = (start = 0, end = 3): TextLayer => ({
   id: uid(), text: 'Yazın', font: 'Archivo Black', size: 0.09, color: '#ffffff', style: { ...PLAIN_STYLE, shadow: SOFT_SHADOW },
-  align: 'center', spacing: 0, lineHeight: 1.15, upper: false, x: 0.5, y: 0.5, rotation: 0, opacity: 1, start, end,
+  align: 'center', spacing: 0, lineHeight: 1.15, curve: 0, upper: false, x: 0.5, y: 0.5, rotation: 0, opacity: 1, start, end,
   enter: 'none', exit: 'none', loop: 'none', highlight: '', words: [], keys: [],
 })
 
@@ -201,7 +206,7 @@ export const newAudio = (mediaId: string, start: number, duration: number, volum
   id: uid(), mediaId, start, in: 0, out: duration, volume, voice: 'none', fadeIn: 0, fadeOut: 1.5, beats: [],
 })
 
-export const newVideo = (aspect: Aspect): VideoDoc => ({ aspect, clips: [], overlays: [], texts: [], audio: [], scenes: {}, library: [], frame: null })
+export const newVideo = (aspect: Aspect): VideoDoc => ({ aspect, clips: [], overlays: [], texts: [], audio: [], scenes: {}, library: [], frame: null, bar: null })
 
 /** Eski sürümle kaydedilmiş çalışmaları bugünkü yapıya getirir. */
 export function upgradeDoc(d: Doc): Doc {

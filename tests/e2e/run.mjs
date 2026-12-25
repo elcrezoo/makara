@@ -56,7 +56,7 @@ const steps = {
     assert.equal(await page.getByText('Süresi dolmuş').count(), 0)
     await btn('Reklamı kapat').click()
     await page.reload()
-    await page.getByRole('heading', { name: 'Şablonla başla' }).waitFor()
+    await page.getByRole('heading', { name: 'Video şablonları' }).waitFor()
     assert.equal(await page.getByText('Deneme sponsoru').count(), 0)
     await pick('Dosya seç', ['bozuk.mp4'])
     await page.getByRole('alert').getByText('bozuk.mp4 açılamadı').waitFor()

@@ -25,15 +25,15 @@ Bir şablon seç, yazılarını değiştir, fotoğraf ve videolarını ver. Maka
 
 | | |
 | --- | --- |
-| **Kurgu** | Bölme, kırpma, sıralama, hız, kareyi dondurma, üst katmanlar, karışım modları, kesmeleri müziğin vuruşuna uydurma |
-| **Şablon ve çerçeve** | 12 video şablonu, 14 hareketli sahne, her ölçüye uyan 17 çerçeve |
+| **Kurgu** | Bölme, kırpma, sıralama, hız, 5 hız eğrisi, kareyi dondurma, üst katmanlar, karışım modları, kesmeleri müziğin vuruşuna uydurma |
+| **Şablon ve çerçeve** | 12 video ve 8 fotoğraf şablonu, 14 hareketli sahne, her ölçüye uyan 17 çerçeve |
 | **Geçiş ve efekt** | 31 geçiş, 30 görüntü efekti, filtreler ve ayrıntılı renk ayarı |
 | **Animasyon** | Giriş, çıkış ve döngü hareketleri; konum, boyut, dönüş ve saydamlık için anahtar kareler |
-| **Yazı** | 22 stil, 18 yazı tipi, harf harf ve kelime kelime canlanan yazılar, çıkartmalar |
-| **Altyazı** | Konuşmadan otomatik altyazı, söylenen kelimeyi vurgulama, SRT dosyası açma |
+| **Yazı** | 22 stil, 18 yazı tipi, harf harf ve kelime kelime canlanan yazılar, kemer yazı, çıkartmalar, QR kod |
+| **Altyazı** | Konuşmadan otomatik altyazı, Türkçe dahil 8 dil, söylenen kelimeyi vurgulama, SRT dosyası açma |
 | **Kesme** | Fotoğrafta arka plan silme, yeşil ve mavi perde, 6 maske |
 | **Ses** | Çok kanallı müzik, 20 ses efekti, ses kaydı, ses değiştirme |
-| **Fotoğraf** | Filtre, renk, efekt, kırpma, ufuk düzeltme, yazı, çerçeve |
+| **Fotoğraf** | Filtre, renk, efekt, kırpma, ufuk düzeltme, yazı, çerçeve, 9 fotoğrafa kadar kolaj |
 | **Kayıt** | 4K'ya kadar MP4, GIF, yalnız ses (WAV), JPG, PNG, WebP |
 
 <img src="docs/gorsel/karanlik.jpg" alt="Koyu görünümde çerçeve seçimi">

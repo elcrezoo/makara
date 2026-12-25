@@ -40,7 +40,7 @@ const RULES = {
     blend: ['normal', 'screen', 'multiply', 'overlay', 'lighten', 'darken', 'add', 'difference'] },
   audio: { start: [0, LONG], in: [0, LONG], out: [0, LONG], volume: [0, 2], voice: ids(VOICES), fadeIn: [0, 30], fadeOut: [0, 30] },
   text: {
-    text: 'string', font: FONTS.map((f) => f.family), size: [0.02, 0.5], color: 'color', align: ['left', 'center', 'right'], spacing: [-0.2, 1], lineHeight: [0.7, 3], upper: 'bool', rotation: [-360, 360], opacity: [0, 1], highlight: 'color',
+    text: 'string', font: FONTS.map((f) => f.family), size: [0.02, 0.5], color: 'color', align: ['left', 'center', 'right'], spacing: [-0.2, 1], curve: [-100, 100], lineHeight: [0.7, 3], upper: 'bool', rotation: [-360, 360], opacity: [0, 1], highlight: 'color',
     x: [0, 1], y: [0, 1], start: [0, LONG], end: [0, LONG], enter: ids(ANIMS), exit: ids(ANIMS), loop: ids(LOOPS),
   },
 } satisfies Record<string, Record<string, Rule>>

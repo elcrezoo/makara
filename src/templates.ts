@@ -1,6 +1,7 @@
 import type { Frame } from './engine/compose'
+import { cropForAspect } from './engine/geometry'
 import { applyStyle } from './engine/textStyles'
-import { ASPECT_SIZE, clamp, newClip, newText, newVideo, type Aspect, type Motion, type TextLayer, type VideoDoc } from './model'
+import { ASPECT_SIZE, clamp, newClip, newGeometry, newLook, newText, newVideo, type Adjust, type Aspect, type Motion, type PhotoDoc, type TextLayer, type VideoDoc } from './model'
 import { videoLength } from './timeline'
 
 /** Bir görüntünün yeri: süre, öncekinden geçiş, geçişin süresi, kamera hareketi, efektler. */
@@ -42,6 +43,39 @@ export const VIDEO_TEMPLATES: Template[] = [
   { id: 'fragman', name: 'Sinema fragmanı', group: 'Sosyal', about: 'Geniş ekran, siyahtan geçiş', aspect: '16:9', filter: 'sinema', frame: { id: 'sinema', color: '#000000' }, slots: beat(2.4, 5, ['black']),
     texts: [['Bir hikâye', 'sinema', 0.04, 0.3, { size: 0.1, enter: 'blur', exit: 'blur' }], ['yakında', 'sinema', 0.74, 1, { size: 0.14, enter: 'letters' }]], sounds: [['patlama', 0], ['patlama', 0.74]] },
 ]
+
+export type PhotoTemplate = { id: string; name: string; about: string; aspect: Aspect; filter?: string; adjust?: Partial<Adjust>; frame?: { id: string; color: string }; effects?: [string, number][]; texts: [text: string, style: string, more: Partial<TextLayer>][] }
+
+export const PHOTO_TEMPLATES: PhotoTemplate[] = [
+  { id: 'kapak', name: 'YouTube kapağı', about: 'Uzaktan okunan iri yazı', aspect: '16:9', filter: 'canli', adjust: { vignette: 40 },
+    texts: [['BUNU DENEDİM', 'cizgiroman', { size: 0.2, y: 0.74, rotation: -4 }], ['7 gün', 'etiket', { size: 0.12, x: 0.16, y: 0.17 }]] },
+  { id: 'gonderi', name: 'Duyuru gönderisi', about: 'Sade çerçeve, net başlık', aspect: '4:5', adjust: { exposure: -25 }, frame: { id: 'ince', color: '#ffffff' },
+    texts: [['Yeni sezon', 'golgeli', { size: 0.14, y: 0.45 }], ['5 Ocak, 12.00', 'golgeli', { size: 0.055, y: 0.56, font: 'Archivo Variable' }]] },
+  { id: 'hikaye', name: 'Hikâye', about: 'Tam ekran, el yazısı', aspect: '9:16', filter: 'film', texts: [['günaydın', 'firca', { size: 0.17, y: 0.2 }], ['Kahvenin yanına ne gider?', 'hap', { size: 0.055, y: 0.82 }]] },
+  { id: 'sipsak', name: 'Şipşak', about: 'Altına not düşülmüş fotoğraf', aspect: '4:5', filter: 'soluk', frame: { id: 'polaroid', color: '#f7f5f0' }, texts: [['en güzel gün', 'golgeli', { size: 0.09, y: 0.905, font: 'Caveat', color: '#2a2a2a', style: { gradient: [], angle: 90, strokes: [], shadow: null, glow: null, box: null, depth: null } }]] },
+  { id: 'afis', name: 'İndirim afişi', about: 'Vitrin ve sosyal medya için', aspect: '1:1', filter: 'canli', frame: { id: 'dalga', color: '#ffd23f' }, texts: [['%40', 'ucboyut', { size: 0.34, y: 0.42 }], ['Hafta sonuna özel', 'etiket', { size: 0.075, y: 0.72 }]] },
+  { id: 'davet', name: 'Davetiye', about: 'Kemerli, zarif', aspect: '4:5', filter: 'pastel', frame: { id: 'kemer', color: '#f1ece2' }, texts: [['Seni bekliyoruz', 'davet', { size: 0.12, y: 0.6 }], ['14 Şubat, 20.00', 'dergi', { size: 0.055, y: 0.72 }]] },
+  { id: 'soz', name: 'Alıntı', about: 'Koyu fotoğraf üstünde söz', aspect: '1:1', filter: 'siyahbeyaz', adjust: { exposure: -45 }, texts: [['Yavaş git,\nçok yer gör', 'dergi', { size: 0.13, y: 0.47 }], ['@hesabın', 'golgeli', { size: 0.04, y: 0.9, font: 'Archivo Variable' }]] },
+  { id: 'rozet', name: 'Rozet yazı', about: 'Fotoğrafın çevresinde kemer yazı', aspect: '1:1', filter: 'sicak', frame: { id: 'cift', color: '#ffffff' }, texts: [['EL YAPIMI SERAMİK', 'golgeli', { size: 0.085, y: 0.24, curve: 55 }], ['KADIKÖY', 'golgeli', { size: 0.075, y: 0.82, curve: -30 }]] },
+]
+
+/** Fotoğrafı şablonun ölçüsüne ortadan kırpar. */
+export function buildPhoto(t: PhotoTemplate, m: { id: string; width: number; height: number }, words: string[] = []): PhotoDoc {
+  const [W, H] = ASPECT_SIZE[t.aspect]
+  const look = newLook()
+  if (t.filter) look.filter = t.filter
+  Object.assign(look.adjust, t.adjust)
+  return {
+    mediaId: m.id, look, geometry: { ...newGeometry(), crop: cropForAspect(m.width, m.height, W / H) }, effects: (t.effects ?? []).map(([id, amount]) => ({ id, amount })), frame: t.frame ? { ...t.frame } : null,
+    texts: t.texts.flatMap(([text, style, more], i) => {
+      const word = words[i] ?? text
+      if (!word.trim()) return []
+      const x = { ...newText(), text: word }
+      applyStyle(x, style)
+      return [Object.assign(x, structuredClone(more))]
+    }),
+  }
+}
 
 export type Source = { id: string; kind: 'video' | 'image'; duration: number }
 

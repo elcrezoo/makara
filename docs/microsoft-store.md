@@ -32,7 +32,7 @@ Ayırdığın ad farklıysa `displayName` değerini de değiştir. Şu anki değ
 
 Makara ile videolarını kes, birleştir, müzik ve yazı ekle, Reels, TikTok, Shorts ya da YouTube ölçüsünde kaydet.
 
-12 video şablonu, 17 çerçeve, 31 geçiş, 30 efekt, 22 yazı stili ve 14 hareketli sahne hazır gelir. Konuşmadan otomatik altyazı çıkarır, fotoğrafın arka planını siler, yeşil perdeyi temizler. Anahtar karelerle kendi hareketini kurarsın.
+12 video ve 8 fotoğraf şablonu, 17 çerçeve, 31 geçiş, 30 efekt, 22 yazı stili ve 14 hareketli sahne hazır gelir. Konuşmadan otomatik altyazı çıkarır, fotoğrafın arka planını siler, yeşil perdeyi temizler. Anahtar karelerle kendi hareketini kurarsın.
 
 Bütün işlem bilgisayarında yapılır. Dosyaların hiçbir yere yüklenmez.
 

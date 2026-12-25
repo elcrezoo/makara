@@ -41,7 +41,14 @@ function layout(ctx: Ctx, W: number, H: number, t: TextLayer) {
   return { px, lines, width, height: lines.length * px * t.lineHeight, words: first }
 }
 
-type Piece = { text: string; x: number; y: number; w: number; pose: Pose | null; color: string | null }
+/** Kemerin yarıçapı ve uçlarla tepe arasındaki yükseklik farkı. */
+function arc(curve: number, width: number) {
+  const angle = (curve / 100) * Math.PI * 1.7
+  const radius = width / angle
+  return { radius, rise: radius * (1 - Math.cos(angle / 2)) }
+}
+
+type Piece = { text: string; x: number; y: number; w: number; pose: Pose | null; color: string | null; turn?: { x: number; y: number; a: number } }
 
 /** Yazıyı, birlikte hareket eden parçalara ayırır: tüm satır, kelime ya da harf. */
 function pieces(ctx: Ctx, t: TextLayer, l: ReturnType<typeof layout>, left: number, top: number, time?: number): Piece[] {
@@ -50,7 +57,7 @@ function pieces(ctx: Ctx, t: TextLayer, l: ReturnType<typeof layout>, left: numb
   const rainbow = t.loop === 'rainbow' && time !== undefined
   const spoken = t.highlight && time !== undefined ? spokenWord(t, words, time) : -1
   const probe = time === undefined ? null : unitPose(t, time, { char: 0, chars, word: 0, words })
-  const byChar = !!probe && ([t.enter, t.exit].some((k) => ['type', 'letters', 'rain', 'bounce', 'scatter'].includes(k)) || t.loop === 'wave')
+  const byChar = (!!probe && ([t.enter, t.exit].some((k) => ['type', 'letters', 'rain', 'bounce', 'scatter'].includes(k)) || t.loop === 'wave')) || !!t.curve
   const out: Piece[] = []
   let char = 0
   lines.forEach((line, i) => {
@@ -60,7 +67,15 @@ function pieces(ctx: Ctx, t: TextLayer, l: ReturnType<typeof layout>, left: numb
     const add = (text: string, index: number, word: number, c: number) => {
       const pose = time === undefined ? null : unitPose(t, time, { char: c, chars, word, words })
       const color = rainbow ? `hsl(${(c * 24 - time! * 160) % 360} 95% 62%)` : spoken >= 0 && word === spoken ? t.highlight : null
-      out.push({ text, x: at(index), y, w: ctx.measureText(text).width - t.spacing * px, pose, color })
+      const x = at(index)
+      const w = ctx.measureText(text).width - t.spacing * px
+      let turn: Piece['turn']
+      if (t.curve) {
+        const { radius, rise } = arc(t.curve, width)
+        const a = (x + w / 2 - left - width / 2) / radius
+        turn = { x: left + width / 2 + radius * Math.sin(a), y: y + radius * (1 - Math.cos(a)) - rise / 2, a }
+      }
+      out.push({ text, x, y, w, pose, color, turn })
     }
     if (!byChar && !rainbow && !probe && spoken < 0) add(line.text, 0, -1, char)
     else {
@@ -122,10 +137,15 @@ export function drawText(ctx: Ctx, W: number, H: number, t: TextLayer, time?: nu
   const list = pieces(ctx, t, l, left, top, time)
   const each = (fn: (p: Piece) => void) => {
     for (const p of list) {
-      if (!p.pose) fn(p)
-      else if (p.pose.a > 0) {
+      if (!p.pose && !p.turn) fn(p)
+      else if (!p.pose || p.pose.a > 0) {
         ctx.save()
-        applyPose(ctx, p.pose, p.x + p.w / 2, p.y, px)
+        if (p.turn) {
+          ctx.translate(p.turn.x, p.turn.y)
+          ctx.rotate(p.turn.a)
+          ctx.translate(-(p.x + p.w / 2), -p.y)
+        }
+        if (p.pose) applyPose(ctx, p.pose, p.x + p.w / 2, p.y, px)
         fn(p)
         ctx.restore()
       }
@@ -192,8 +212,9 @@ export function drawText(ctx: Ctx, W: number, H: number, t: TextLayer, time?: nu
 /** Yazının döndürülmeden önce kapladığı alan, 0-1 arası. */
 export function textBounds(ctx: Ctx, W: number, H: number, t: TextLayer): Rect {
   ctx.save()
-  const { px, width, height } = layout(ctx, W, H, t)
+  const { px, width, height: flat } = layout(ctx, W, H, t)
   ctx.restore()
+  const height = flat + (t.curve ? Math.abs(arc(t.curve, width).rise) : 0)
   const w = (width + px * 0.5) / W
   const h = (height + px * 0.2) / H
   return { x: t.x - w / 2, y: t.y - h / 2, w, h }

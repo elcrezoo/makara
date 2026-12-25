@@ -141,3 +141,24 @@ export function fitToBeats(clips: Clip[], beats: number[]): Clip[] {
   }
   return out
 }
+
+/** Hız eğrileri: kaynağın hangi bölümü hangi hızda oynar. */
+export const RAMPS: { id: string; name: string; steps: [part: number, speed: number][] }[] = [
+  { id: 'kahraman', name: 'Kahraman', steps: [[0.3, 2.5], [0.1, 1.2], [0.2, 0.4], [0.1, 1.2], [0.3, 2.5]] },
+  { id: 'mermi', name: 'Mermi', steps: [[0.4, 3], [0.2, 0.3], [0.4, 3]] },
+  { id: 'montaj', name: 'Montaj', steps: [[0.25, 2.5], [0.15, 0.5], [0.25, 2.5], [0.15, 0.5], [0.2, 2]] },
+  { id: 'hizlan', name: 'Hızlanan', steps: [[0.1, 0.5], [0.15, 0.8], [0.2, 1.2], [0.25, 2], [0.3, 3]] },
+  { id: 'yavasla', name: 'Yavaşlayan', steps: [[0.3, 3], [0.25, 2], [0.2, 1.2], [0.15, 0.8], [0.1, 0.5]] },
+]
+/** Klibi hız eğrisine göre art arda parçalara ayırır. Klip bunun için kısaysa null döner. */
+export function rampClip(c: Clip, id: string): Clip[] | null {
+  const { steps } = RAMPS.find((r) => r.id === id)!
+  const length = c.out - c.in
+  if (length * Math.min(...steps.map((s) => s[0])) < MIN_CLIP) return null
+  let at = c.in
+  return steps.map(([part, speed], i) => {
+    const from = at
+    at = i === steps.length - 1 ? c.out : at + part * length
+    return { ...structuredClone(c), id: i ? uid() : c.id, in: from, out: at, speed, transition: i ? { ...c.transition, kind: 'none' } : c.transition }
+  })
+}
