@@ -1,11 +1,17 @@
-import { ALL_FORMATS, BlobSource, CanvasSink, Input } from 'mediabunny'
+import { ALL_FORMATS, BlobSource, CanvasSink, Input, UrlSource } from 'mediabunny'
 
 export type Media = {
   id: string
   name: string
   kind: 'video' | 'image' | 'audio'
-  file: Blob
+  /** Tarayıcıda dosyanın kendisi, masaüstünde yolu bulunur. */
+  file: Blob | null
+  path?: string
   url: string
+  /** Saydam alanı olan sahne videosu. */
+  alpha?: boolean
+  /** Sahneden üretildiyse, hangi içerikten üretildiği. */
+  sceneKey?: string
   width: number
   height: number
   duration: number
@@ -17,11 +23,15 @@ export type Media = {
   strip: string[]
 }
 
-export const openInput = (file: Blob) => new Input({ source: new BlobSource(file), formats: ALL_FORMATS })
+export const openInput = (m: Pick<Media, 'file' | 'url'>) =>
+  new Input({ source: m.file ? new BlobSource(m.file) : new UrlSource(m.url), formats: ALL_FORMATS })
+
+/** Yüklenecek dosya: tarayıcıda Blob, masaüstünde yerel adres. */
+export type Origin = { file: Blob } | { url: string; path: string }
 
 const PREVIEW = 2048
 
-async function loadImage(id: string, name: string, file: Blob): Promise<Media> {
+async function loadImage(id: string, name: string, file: Blob, path?: string): Promise<Media> {
   let bitmap: ImageBitmap
   try {
     bitmap = await createImageBitmap(file)
@@ -41,14 +51,20 @@ async function loadImage(id: string, name: string, file: Blob): Promise<Media> {
   c.height = small.height
   c.getContext('2d')!.drawImage(small, 0, 0)
   return {
-    id, name, kind: 'image', file, url: '', width: bitmap.width, height: bitmap.height, duration: 0, hasAudio: false,
+    id, name, kind: 'image', file: path ? null : file, path, url: '', width: bitmap.width, height: bitmap.height, duration: 0, hasAudio: false,
     bitmap, preview, strip: [c.toDataURL('image/jpeg', 0.7)],
   }
 }
 
-export async function loadMedia(id: string, name: string, file: Blob): Promise<Media> {
-  if (file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|avif|bmp|heic|heif)$/i.test(name)) return loadImage(id, name, file)
-  const input = openInput(file)
+export async function loadMedia(id: string, name: string, from: Origin): Promise<Media> {
+  const file = 'file' in from ? from.file : null
+  const path = 'path' in from ? from.path : undefined
+  if (file?.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|avif|bmp|heic|heif)$/i.test(name)) {
+    const m = await loadImage(id, name, file ?? (await (await fetch((from as { url: string }).url)).blob()), path)
+    return 'url' in from ? { ...m, url: from.url } : m
+  }
+  const url = 'url' in from ? from.url : URL.createObjectURL(from.file)
+  const input = openInput({ file, url })
   try {
     let video, audio, duration
     try {
@@ -59,10 +75,10 @@ export async function loadMedia(id: string, name: string, file: Blob): Promise<M
       throw new Error(`${name} açılamadı. Dosya bozuk veya desteklenmeyen bir biçimde; MP4, MOV, WebM, MP3 ya da WAV dene.`)
     }
     if (!video && !audio) throw new Error(`${name} içinde video veya ses yok.`)
-    const base = { id, name, file, url: '', duration, hasAudio: !!audio, strip: [] as string[] }
+    const base = { id, name, file, path, url, duration, hasAudio: !!audio, strip: [] as string[] }
     if (!video) {
       if (!(await audio!.canDecode())) throw new Error(`${name} açılamadı. Tarayıcı bu ses biçimini çözemiyor; MP3 olarak kaydedip yeniden dene.`)
-      return { ...base, url: URL.createObjectURL(file), kind: 'audio', width: 0, height: 0 }
+      return { ...base, kind: 'audio', width: 0, height: 0 }
     }
     if (!(await video.canDecode())) {
       const codec = ((await video.getCodec()) ?? 'bilinmeyen').toUpperCase()
@@ -77,7 +93,7 @@ export async function loadMedia(id: string, name: string, file: Blob): Promise<M
     for await (const f of sink.canvasesAtTimestamps(times)) {
       if (f) base.strip.push((f.canvas as HTMLCanvasElement).toDataURL('image/jpeg', 0.6))
     }
-    return { ...base, url: URL.createObjectURL(file), kind: 'video', width, height }
+    return { ...base, kind: 'video', width, height }
   } finally {
     input.dispose()
   }

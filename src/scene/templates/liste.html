@@ -1,0 +1,25 @@
+<!doctype html>
+<html data-name="Maddeler" data-seconds="5" data-poster="3.5" data-composition-variables='[
+ {"id":"baslik","type":"text","label":"Başlık","default":"Neden biz?"},
+ {"id":"maddeler","type":"lines","label":"Maddeler (her satıra bir tane)","default":"Aynı gün teslim\nYerli üretim\nİki yıl garanti"},
+ {"id":"zemin","type":"color","label":"Zemin","default":"#23203f"},
+ {"id":"yazi","type":"color","label":"Yazı rengi","default":"#ffffff"},
+ {"id":"isaret","type":"color","label":"İşaret rengi","default":"#7ee0c3"}]'>
+<style>
+body{margin:0;height:100vh;background:var(--zemin);color:var(--yazi);display:grid;align-content:center;padding:9vmin;box-sizing:border-box;overflow:hidden}
+h1{margin:0 0 7vmin;font:400 11vmin/1 'Archivo Black';animation:gel .6s ease-out both}
+ul{margin:0;padding:0;list-style:none;display:grid;gap:4.5vmin}
+li{display:grid;grid-template-columns:7vmin 1fr;gap:3.5vmin;align-items:center;font:600 6.6vmin/1.15 'Archivo Variable'}
+li span{animation:gel .55s cubic-bezier(.16,1,.3,1) both;animation-delay:inherit}
+path{fill:none;stroke:var(--isaret);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;animation:ciz .45s ease-out both}
+@keyframes gel{from{opacity:0;transform:translateX(-5vmin)}}
+@keyframes ciz{from{stroke-dashoffset:1}}
+</style>
+<body><h1 data-var="baslik"></h1><ul></ul>
+<script>
+heimer.vars.maddeler.split('\n').filter(x=>x.trim()).forEach((m,i)=>{
+  const li=document.createElement('li'),d=.7+i*.55
+  li.innerHTML='<svg viewBox="0 0 24 24"><path pathLength="1" d="M4 13l5.5 5.5L20 6"/></svg><span></span>'
+  li.querySelector('path').style.animationDelay=d+.15+'s';const s=li.querySelector('span');s.textContent=m;s.style.animationDelay=d+'s'
+  document.querySelector('ul').append(li)})
+</script></body></html>

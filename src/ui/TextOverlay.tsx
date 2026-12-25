@@ -52,3 +52,4 @@ export function TextOverlay({ texts, width, height, fonts }: { texts: TextLayer[
     </>
   )
 }
+

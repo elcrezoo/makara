@@ -1,0 +1,46 @@
+# Her güncellemede Windows kurulum dosyasını üretir, paketlenmiş uygulamayı dener ve Releases'a koyar.
+name: Windows
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: windows
+  cancel-in-progress: true
+jobs:
+  paket:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: 0.2.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm version --no-git-tag-version --allow-same-version "$VERSION"
+      - run: npm test
+      - run: npm run dist -- --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+      - name: Paketlenmiş uygulamayı dene
+        run: HEIMER_EXE="$(cygpath -w "$PWD/release/win-unpacked/Heimer Edit.exe")" npm run test:desktop
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-goruntuleri
+          path: |
+            tests/e2e/out/masaustu/*.png
+            tests/e2e/out/masaustu/*.jpg
+          retention-days: 7
+      - name: Yayınla
+        run: gh release create "v$VERSION" release/Heimer-Edit-Kurulum-*.exe --target "$GITHUB_SHA" --title "Heimer Edit $VERSION" --notes "Kurulum dosyasını indirip çalıştır."
+        env:
+          GH_TOKEN: ${{ github.token }}

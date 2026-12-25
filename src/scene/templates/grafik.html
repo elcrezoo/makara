@@ -1,0 +1,21 @@
+<!doctype html>
+<html data-name="Çubuk grafik" data-seconds="5" data-poster="3.5" data-composition-variables='[
+ {"id":"baslik","type":"text","label":"Başlık","default":"Aylık satış"},
+ {"id":"veri","type":"lines","label":"Veri (her satır: ad: sayı)","default":"Ocak: 120\nŞubat: 180\nMart: 260\nNisan: 410"},
+ {"id":"zemin","type":"color","label":"Zemin","default":"#ffffff"},
+ {"id":"yazi","type":"color","label":"Yazı rengi","default":"#14213d"},
+ {"id":"cubuk","type":"color","label":"Çubuk rengi","default":"#2f6fde"}]'>
+<style>
+body{margin:0;height:100vh;background:var(--zemin);color:var(--yazi);display:grid;align-content:center;gap:7vmin;padding:8vmin;box-sizing:border-box;overflow:hidden}
+h1{margin:0;font:400 9.5vmin/1.05 'Archivo Black'}
+div{display:grid;gap:3.2vmin}
+p{margin:0;display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:0 3vmin;font:600 4.8vmin/1.2 'Archivo Variable'}
+output{text-align:right;font-variant-numeric:tabular-nums}
+i{grid-column:1/3;height:5.4vmin;background:var(--cubuk);transform-origin:0 0;margin-top:1vmin}
+</style>
+<body><h1 data-var="baslik"></h1><div></div>
+<script>
+const v=heimer.vars.veri.split('\n').map(s=>s.match(/^(.*?)[:=]\s*([\d.,]+)\s*(.*)$/)).filter(Boolean).map(m=>({ad:m[1],n:parseFloat(m[2].replace(/\.(?=\d{3})/g,'').replace(',','.')),b:m[3]}))
+const en=Math.max(1,...v.map(x=>x.n)),satir=v.map(x=>{const p=document.createElement('p'),a=document.createElement('span'),o=document.createElement('output'),i=document.createElement('i');a.textContent=x.ad;p.append(a,o,i);document.querySelector('div').append(p);return{...x,o,i}})
+heimer.onFrame(({time})=>satir.forEach((s,k)=>{const p=heimer.interpolate(time,[.4+k*.25,1.6+k*.25],[0,1],'out');s.i.style.transform=`scaleX(${p*s.n/en})`;s.o.textContent=(Number.isInteger(s.n)?Math.round(s.n*p):+(s.n*p).toFixed(1)).toLocaleString('tr')+s.b}))
+</script></body></html>

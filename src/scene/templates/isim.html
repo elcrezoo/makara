@@ -1,0 +1,15 @@
+<!doctype html>
+<html data-name="İsim bandı" data-seconds="4" data-poster="2" data-overlay="1" data-composition-variables='[
+ {"id":"isim","type":"text","label":"İsim","default":"Ad Soyad"},
+ {"id":"gorev","type":"text","label":"Görev","default":"Kurucu"},
+ {"id":"renk","type":"color","label":"Bant rengi","default":"#d6281f"},
+ {"id":"yazi","type":"color","label":"Yazı rengi","default":"#ffffff"}]'>
+<style>
+body{margin:0;height:100vh;overflow:hidden;color:var(--yazi)}
+div{position:absolute;left:7vmin;bottom:14vmin;clip-path:inset(0 100% 0 0);animation:ac .7s cubic-bezier(.16,1,.3,1) forwards,kapa .5s 3.4s cubic-bezier(.7,0,.84,0) forwards}
+b{display:block;width:max-content;max-width:80vw;background:var(--renk);padding:2vmin 4vmin;font:400 7vmin/1.1 'Archivo Black'}
+span{display:block;width:max-content;background:#111;color:#fff;padding:1.4vmin 4vmin;font:500 4vmin/1.3 'Archivo Variable'}
+@keyframes ac{to{clip-path:inset(0 0 0 0)}}
+@keyframes kapa{from{clip-path:inset(0 0 0 0)}to{clip-path:inset(0 0 0 100%)}}
+</style>
+<body><div><b data-var="isim"></b><span data-var="gorev"></span></div></body></html>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { exportPhoto, photoExportSize, type PhotoFormat } from '../engine/exportPhoto'
 import { exportVideo, videoExportSize } from '../engine/exportVideo'
 import { saveBlob } from '../save'
-import { useStore } from '../store'
+import { prepareScenes, useStore } from '../store'
 import { videoLength } from '../timeline'
 import { Choice, Slider } from './controls'
 
@@ -41,7 +41,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     try {
       await saveBlob(r.blob, r.name)
     } catch (e) {
-      setError(`Dosya indirilemedi: ${e instanceof Error ? e.message : e}`)
+      setError(`Dosya kaydedilemedi: ${e instanceof Error ? e.message : e}`)
     }
   }
 
@@ -50,6 +50,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     setProgress(0)
     const ac = (abort.current = new AbortController())
     try {
+      await prepareScenes()
+      const media = useStore.getState().media
       const blob = photo
         ? await exportPhoto(photo, media[photo.mediaId], format, quality, long || null)
         : await exportVideo(video!, media, { short, fps, signal: ac.signal, onProgress: setProgress })
@@ -77,7 +79,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           <p>{result.name}, {size(result.blob)}</p>
           {error && <p className="error" role="alert">{error}</p>}
           <div className="row end">
-            <button className="btn" onClick={() => void save(result)}>Yeniden indir</button>
+            <button className="btn" onClick={() => void save(result)}>{window.desktop ? 'Yeniden kaydet' : 'Yeniden indir'}</button>
             <button className="btn primary" onClick={() => ref.current?.close()}>Tamam</button>
           </div>
         </>

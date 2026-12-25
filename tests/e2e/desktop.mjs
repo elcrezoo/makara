@@ -1,0 +1,206 @@
+// Masaüstü uygulamasını açar; komut bağlantısı ve arayüzle bir video hazırlayıp kaydeder.
+// Dış araç istemez: kullandığı dosyaları kendisi üretir. HEIMER_EXE verilirse paketlenmiş uygulamayı dener.
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { _electron } from 'playwright-core'
+
+const root = fileURLToPath(new URL('../..', import.meta.url))
+const out = join(root, 'tests/e2e/out/masaustu')
+rmSync(out, { recursive: true, force: true })
+mkdirSync(out, { recursive: true })
+const exe = process.env.HEIMER_EXE ?? createRequire(import.meta.url)('electron')
+const flags = process.platform === 'linux' ? ['--no-sandbox', '--enable-unsafe-swiftshader'] : []
+const args = process.env.HEIMER_EXE ? flags : [root, ...flags]
+const cli = process.env.HEIMER_EXE ? join(dirname(exe), 'resources/agent/heimer.cjs') : join(root, 'dist-electron/heimer.cjs')
+const env = { ...process.env, HEIMER_HOME: out, HEIMER_APP: exe, HEIMER_APP_ARGS: args.join(' ') }
+
+const wav = (file, hz, seconds) => {
+  const n = 48000 * seconds
+  const b = Buffer.alloc(44 + n * 2)
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22)
+  b.writeUInt32LE(48000, 24); b.writeUInt32LE(96000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40)
+  for (let i = 0; i < n; i++) b.writeInt16LE(Math.sin((i / 48000) * hz * 6.2832) * 9000, 44 + i * 2)
+  writeFileSync(file, b)
+}
+
+/** MCP üzerinden, gerçek bir yapay zekâ aracının bağlandığı gibi konuşur. */
+function connect() {
+  const p = spawn(exe, [cli, 'mcp'], { env: { ...env, ELECTRON_RUN_AS_NODE: '1' }, stdio: ['pipe', 'pipe', 'inherit'] })
+  const wait = new Map()
+  let id = 0
+  let buf = ''
+  p.stdout.on('data', (d) => {
+    buf += d
+    for (let i; (i = buf.indexOf('\n')) >= 0; buf = buf.slice(i + 1)) {
+      const m = JSON.parse(buf.slice(0, i))
+      wait.get(m.id)?.(m)
+    }
+  })
+  const request = (method, params) => new Promise((ok) => {
+    wait.set(++id, ok)
+    p.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n')
+  })
+  return {
+    async start() {
+      await request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } })
+      p.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
+      return (await request('tools/list', {})).result.tools
+    },
+    async raw(name, a = {}) { return (await request('tools/call', { name, arguments: a })).result },
+    async call(name, a) {
+      const r = await this.raw(name, a)
+      if (r.isError) throw new Error(`${name}: ${r.content[0].text}`)
+      return r.content[0].type === 'text' && r.content.length === 1 ? JSON.parse(r.content[0].text) : r.content
+    },
+    stop: () => p.kill(),
+  }
+}
+
+let app, page
+const open = async () => {
+  app = await _electron.launch({ executablePath: exe, args, env, timeout: 60000 })
+  page = await app.firstWindow()
+  page.setDefaultTimeout(15000)
+  page.on('pageerror', (e) => problems.push(String(e)))
+}
+const problems = []
+const ai = connect()
+/** Kaydedilen karenin ortalama rengi, sayfanın içinde ölçülür. */
+const color = (jpeg, x, y) => page.evaluate(async ([jpeg, x, y]) => {
+  const i = new Image()
+  i.src = `data:image/jpeg;base64,${jpeg}`
+  await i.decode()
+  const c = Object.assign(document.createElement('canvas'), { width: i.width, height: i.height }).getContext('2d')
+  c.drawImage(i, 0, 0)
+  return [...c.getImageData(i.width * x, i.height * y, 1, 1).data.slice(0, 3)]
+}, [jpeg, x, y])
+const frames = async (times, tag) => {
+  const r = (await ai.call('preview_frames', { times })).filter((c) => c.type === 'image').map((c) => c.data)
+  r.forEach((d, i) => writeFileSync(join(out, `${tag}-${i}.jpg`), Buffer.from(d, 'base64')))
+  return r
+}
+const near = (a, b, m) => assert.ok(a.every((v, i) => Math.abs(v - b[i]) < 26), `${m}: ${a} beklenen ${b}`)
+
+let title, solid, photo
+const RED = '<style>body{margin:0;background:#e02020}</style>'
+const steps = {
+  async 'uygulama açılır, araçlar listelenir'() {
+    await open()
+    assert.ok((await ai.start()).length >= 18)
+    assert.match((await ai.raw('add_text', { text: 'x', start: 0, end: 1 })).content[0].text, /Açık proje yok/)
+  },
+  async 'sahnelerle video kurulur, kareler doğru çizilir'() {
+    await ai.call('new_project', { name: 'Deneme: 1', aspect: '9:16' })
+    solid = await ai.call('add_scene', { name: 'Kırmızı', html: RED, duration: 2 })
+    title = await ai.call('add_scene', { template: 'baslik', vars: { baslik: 'Çığ gibi büyüdük', zemin: '#1040c0' }, duration: 2 })
+    const [a, b] = await frames([1, 3.5], 'sahne')
+    near(await color(a, 0.5, 0.5), [224, 32, 32], 'kırmızı sahne')
+    near(await color(b, 0.5, 0.1), [16, 64, 192], 'başlık sahnesi')
+  },
+  async 'sahne saati kareye bağlıdır'() {
+    const s = await ai.call('add_scene', {
+      name: 'Saat', duration: 2, to: 'overlay', start: 0,
+      html: '<style>body{margin:0}div{position:absolute;left:0;top:0;height:20vh;background:#00ff00}</style><div></div><script>const d=document.querySelector("div");const t0=performance.now();(function f(){d.style.width=(performance.now()-t0)/2000*100+"vw";requestAnimationFrame(f)})()</script>',
+    })
+    const [a] = await frames([1], 'saat')
+    near(await color(a, 0.45, 0.1), [0, 255, 0], 'yarıya kadar dolu')
+    near(await color(a, 0.55, 0.1), [224, 32, 32], 'gerisi saydam')
+    await ai.call('remove_item', { id: s.itemId })
+  },
+  async 'geçiş, renk ve hatalı alan'() {
+    await ai.call('update_item', { id: title.itemId, changes: { transition: { kind: 'dissolve', duration: 1 } } })
+    const p = await ai.call('get_project')
+    assert.equal(p.duration, 3)
+    const [mid] = await frames([1.5], 'gecis')
+    near(await color(mid, 0.5, 0.1), [120, 48, 112], 'geçişin ortası')
+    const bad = await ai.raw('update_item', { id: title.itemId, changes: { speed: 2, zoom: 99 } })
+    assert.ok(bad.isError && /zoom/.test(bad.content[0].text))
+    assert.equal((await ai.call('get_project')).clips[1].speed, 1, 'hatalı istek yarım kalmamalı')
+  },
+  async 'video, ses ve fotoğraf eklenir, kaydedilir'() {
+    wav(join(out, 'ses.wav'), 440, 5)
+    await ai.call('add_media', { paths: [join(out, 'ses.wav')] })
+    await ai.call('add_captions', { srt: '1\n00:00:00,200 --> 00:00:01,500\nİlk altyazı satırı' })
+    const r = await ai.call('export_video', { path: join(out, 'bir.mp4'), resolution: 720 })
+    assert.deepEqual([r.size, r.duration], [[720, 1280], 3])
+    assert.ok(statSync(join(out, 'bir.mp4')).size > 20000)
+    photo = join(out, 'sahne-0.jpg')
+    const m = await ai.call('add_media', { paths: [join(out, 'bir.mp4'), photo] })
+    assert.ok(Math.abs(m.media[0].duration - 3) < 0.1, `kaydın süresi ${m.media[0].duration}`)
+    const lib = (await ai.call('get_project')).library.find((x) => x.name === 'bir.mp4')
+    assert.deepEqual([lib.width, lib.height, lib.hasAudio], [720, 1280, true])
+    const o = await ai.call('add_media', { paths: [photo], to: 'overlay', start: 3.2 })
+    await ai.call('update_item', { id: o.added[0], changes: { scale: 0.4, x: 0.7, y: 0.25, enter: 'pop' } })
+    const [f] = await frames([3.5, 4.5], 'dosya')
+    near(await color(f, 0.1, 0.9), [224, 32, 32], 'yeniden açılan kayıt')
+    const u = await ai.call('add_scene', { template: 'urun', vars: { resim: m.media[1].media, ad: 'Kupa' } })
+    assert.ok(u.sceneId)
+  },
+  async 'arayüzde görünür, oynar ve geri alınır'() {
+    await page.locator('.item.clip').nth(4).waitFor()
+    await page.getByRole('tab', { name: 'Sahne' }).click()
+    const ruler = await page.locator('.ruler').boundingBox()
+    await page.mouse.click(ruler.x + 1, ruler.y + 8)
+    await page.waitForTimeout(500)
+    await page.getByRole('button', { name: 'Oynat', exact: true }).click()
+    await page.locator('.clock').getByText(/^0:04/).waitFor({ timeout: 25000 })
+    await page.getByRole('button', { name: 'Duraklat' }).click()
+    await page.waitForTimeout(500)
+    await page.screenshot({ path: join(out, 'ekran-1.png') })
+    const n = await page.locator('.item.clip').count()
+    await page.getByRole('button', { name: 'Geri al' }).click()
+    assert.equal(await page.locator('.item.clip').count(), n - 1)
+    await page.getByRole('button', { name: 'Yinele' }).click()
+  },
+  async 'sahne formu ve şablon galerisi çalışır'() {
+    await page.locator('.item.clip').last().click()
+    await page.getByLabel('Ürün adı').fill('Seramik kupa')
+    await page.locator('.scene-status').waitFor()
+    await page.locator('.scene-status').waitFor({ state: 'detached', timeout: 60000 })
+    await page.screenshot({ path: join(out, 'ekran-2.png') })
+    await page.getByRole('button', { name: 'HTML kodunu düzenle' }).click()
+    await page.waitForTimeout(1200)
+    await page.screenshot({ path: join(out, 'ekran-3.png') })
+    await page.getByRole('button', { name: 'Vazgeç' }).click()
+    await page.getByRole('button', { name: 'Başka sahne ekle' }).click()
+    await page.waitForTimeout(1500)
+    await page.screenshot({ path: join(out, 'ekran-4.png') })
+  },
+  async 'uygulama kapanıp kendiliğinden açılınca proje yerinde'() {
+    const before = await ai.call('get_project')
+    await app.close()
+    const saved = JSON.parse(readFileSync(join(out, 'Heimer Edit', before.project, 'proje.json'), 'utf8'))
+    assert.equal(saved.doc.video.clips.length, before.clips.length)
+    // Uygulama kapalı: köprü onu gizli olarak açmalı.
+    const list = await ai.call('list_projects')
+    assert.deepEqual(list.map((p) => p.name), [before.project])
+    const after = await ai.call('open_project', { name: before.project })
+    assert.deepEqual(after.clips.map((c) => c.id), before.clips.map((c) => c.id))
+    assert.equal(after.duration, before.duration)
+    const { pid } = JSON.parse(readFileSync(join(out, 'veri/baglanti.json'), 'utf8'))
+    await ai.call('preview_frames', { times: [1] })
+    process.kill(pid)
+  },
+}
+
+let failed = false
+for (const [name, run] of Object.entries(steps)) {
+  const t = Date.now()
+  try {
+    await run()
+    console.log('geçti ', name, `${((Date.now() - t) / 1000).toFixed(1)} sn`)
+  } catch (e) {
+    failed = true
+    console.log('KALDI ', name, '\n', e.stack)
+    await page?.screenshot({ path: join(out, 'hata.png') }).catch(() => {})
+    break
+  }
+}
+if (problems.length) console.log('Hatalar:', problems)
+ai.stop()
+await app?.close().catch(() => {})
+process.exit(failed || problems.length ? 1 : 0)

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { ASPECT_SIZE, type VideoDoc } from '../model'
 import { Player } from '../engine/player'
 import { useStore } from '../store'
+import { LayerOverlay } from './LayerOverlay'
 import { TextOverlay } from './TextOverlay'
 import { useFonts, useSize } from './hooks'
 
@@ -54,6 +55,7 @@ export function VideoStage({ video }: { video: VideoDoc }) {
     <div className="stage" ref={wrap} onPointerDown={() => useStore.setState({ textId: null })}>
       <div className="frame" style={{ width: vw, height: vh }}>
         <canvas ref={canvas} aria-label="Video önizlemesi" role="img" />
+        <SceneProgress />
         <VisibleTexts video={video} width={vw} height={vh} fonts={fonts} />
       </div>
     </div>
@@ -61,9 +63,26 @@ export function VideoStage({ video }: { video: VideoDoc }) {
 }
 
 function VisibleTexts({ video, width, height, fonts }: { video: VideoDoc; width: number; height: number; fonts: number }) {
-  const ids = useStore((s) => video.texts.filter((t) => s.time >= t.start - 0.001 && s.time < t.end + 0.001).map((t) => t.id).join())
-  const playing = useStore((s) => s.playing)
-  if (playing) return null
-  const on = ids.split(',')
-  return <TextOverlay texts={video.texts.filter((t) => on.includes(t.id))} width={width} height={height} fonts={fonts} />
+  const time = useStore((s) => (s.playing ? -1 : s.time))
+  if (time < 0) return null
+  return (
+    <>
+      <LayerOverlay video={video} time={time} width={width} height={height} />
+      <TextOverlay texts={video.texts.filter((t) => time >= t.start - 0.001 && time < t.end + 0.001)} width={width} height={height} fonts={fonts} />
+    </>
+  )
+}
+
+/** Sahneler videoya çevrilirken ne kadar kaldığını gösterir. */
+function SceneProgress() {
+  const scenes = useStore((s) => s.scenes)
+  const list = Object.entries(scenes)
+  if (!list.length) return null
+  const error = list.find(([, s]) => 'error' in s)?.[1] as { error: string } | undefined
+  const running = list.find(([, s]) => 'progress' in s)?.[1] as { progress: number } | undefined
+  return (
+    <div className="scene-status" role="status">
+      {running ? <><progress max={1} value={running.progress} />Sahne hazırlanıyor</> : `Sahne çizilemedi: ${error!.error}`}
+    </div>
+  )
 }

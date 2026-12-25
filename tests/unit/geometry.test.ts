@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { cropForAspect, croppedSize, fitClip, rotateCrop } from '../../src/engine/geometry'
+import { cropForAspect, croppedSize, fitClip, resizeCrop, rotateCrop } from '../../src/engine/geometry'
 import { resolveLook } from '../../src/engine/looks'
 import { nearestAspect, newClip, newGeometry, newLook } from '../../src/model'
-import { resizeCrop } from '../../src/ui/CropOverlay'
 
 describe('kırpma', () => {
   it('istenen orana uyar ve ortalanır', () => {

@@ -1,37 +1,81 @@
 {
   "name": "heimer-edit",
-  "version": "0.1.0",
-  "description": "Tarayıcıda çalışan video ve fotoğraf düzenleme uygulaması",
+  "version": "0.2.0",
+  "description": "Video ve fotoğraf düzenleme uygulaması",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
+    "dev": "node scripts/fonts.mjs && vite",
+    "build": "node scripts/fonts.mjs && tsc --noEmit && vite build",
+    "build:desktop": "npm run build && esbuild electron/main.ts electron/preload.ts electron/heimer.ts --bundle --platform=node --target=node22 --external:electron --outdir=dist-electron --out-extension:.js=.cjs --log-level=warning",
+    "desktop": "npm run build:desktop && electron .",
+    "dist": "npm run build:desktop && electron-builder",
     "test": "vitest run tests/unit",
-    "test:e2e": "node tests/e2e/run.mjs"
+    "test:e2e": "node tests/e2e/run.mjs",
+    "test:desktop": "node tests/e2e/desktop.mjs"
   },
-  "dependencies": {
+  "devDependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
     "@fontsource/archivo-black": "^5.3.1",
     "@fontsource/bebas-neue": "^5.3.1",
     "@fontsource/caveat": "^5.3.1",
     "@fontsource/dm-serif-display": "^5.3.1",
     "@mediabunny/aac-encoder": "^1.66.8",
-    "lucide-react": "^1.96.0",
-    "mediabunny": "^1.66.8",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "zustand": "^5.1.1"
-  },
-  "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "lucide-react": "^1.96.0",
+    "mediabunny": "^1.66.8",
     "playwright-core": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vite-plugin-pwa": "^2.0.0",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "zustand": "^5.1.1"
   },
   "private": true,
-  "type": "module"
+  "type": "module",
+  "main": "dist-electron/main.cjs",
+  "author": "Enes",
+  "build": {
+    "appId": "com.elcrezoo.heimeredit",
+    "productName": "Heimer Edit",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**",
+      "dist-electron/main.cjs",
+      "dist-electron/preload.cjs",
+      "!node_modules/**"
+    ],
+    "extraResources": [
+      {
+        "from": "dist-electron/heimer.cjs",
+        "to": "agent/heimer.cjs"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "Heimer-Edit-Kurulum-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "language": "1055",
+      "installerLanguages": [
+        "tr_TR"
+      ]
+    },
+    "publish": null
+  }
 }

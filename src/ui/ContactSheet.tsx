@@ -59,7 +59,7 @@ function Thumb({ bitmap, filter }: { bitmap: ImageBitmap | null; filter: string 
 }
 
 /** Seçilen kareyi yağlı kalemle daire içine alır. */
-const Mark = () => (
+export const Mark = () => (
   <svg className="mark" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
     <path pathLength="1" d="M10 58C3 30 18 7 52 5s46 20 44 47-19 44-50 43S5 74 7 44c1-14 8-26 22-34" />
   </svg>
