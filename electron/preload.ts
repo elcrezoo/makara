@@ -4,7 +4,7 @@ import type { Desktop } from './bridge'
 const call = (name: string) => (...args: unknown[]) => ipcRenderer.invoke(name, ...args)
 const names = [
   'register', 'listProjects', 'createProject', 'readProject', 'writeProject', 'save', 'reveal', 'cacheRead', 'cacheWrite',
-  'sceneOpen', 'sceneFrame', 'sceneClose', 'agentInfo', 'addFile', 'renameProject', 'trashProject', 'appInfo', 'setTheme', 'checkUpdate', 'saveTo', 'chooseFolder', 'openProjects', 'installUpdate',
+  'sceneOpen', 'sceneFrame', 'sceneClose', 'agentInfo', 'addFile', 'renameProject', 'trashProject', 'appInfo', 'setTheme', 'checkUpdate', 'saveTo', 'notify', 'chooseFolder', 'openProjects', 'installUpdate',
 ] as const
 
 contextBridge.exposeInMainWorld('desktop', {

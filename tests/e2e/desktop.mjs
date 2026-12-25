@@ -190,6 +190,23 @@ const steps = {
     await page.waitForTimeout(1500)
     await page.screenshot({ path: join(out, 'ekran-4.png') })
   },
+  async 'duyuru Windows bildirimi olur ve zilde görünür'() {
+    await app.evaluate(({ BrowserWindow, Notification }) => {
+      globalThis.gelen = []
+      Notification.isSupported = () => true
+      Notification.prototype.show = function () { globalThis.gelen.push(this.title) }
+      BrowserWindow.getAllWindows()[0].show()
+    })
+    await page.route('**/bildirim/bildirimler.json', (r) => r.fulfill({ json: [{ id: 'd1', baslik: 'Deneme duyurusu', metin: 'Merhaba', tarih: new Date(Date.now() - 1000).toISOString() }] }))
+    await page.evaluate(() => localStorage.setItem('duyurular', JSON.stringify({ since: Date.now() - 60000, told: [], read: [] })))
+    await page.reload()
+    await page.getByRole('button', { name: 'Duyurular, 1 yeni' }).click()
+    await page.getByRole('dialog').getByText('Deneme duyurusu').waitFor()
+    await page.getByRole('dialog').getByRole('button', { name: 'Tamam' }).click()
+    await page.getByRole('button', { name: 'Duyurular', exact: true }).waitFor()
+    assert.deepEqual(await app.evaluate(() => globalThis.gelen), ['Deneme duyurusu'])
+    await ai.call('open_project', { name: (await ai.call('list_projects'))[0].name })
+  },
   async 'uygulama kapanıp kendiliğinden açılınca proje yerinde'() {
     const before = await ai.call('get_project')
     await app.close()

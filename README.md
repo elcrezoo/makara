@@ -70,6 +70,7 @@ Sağ üstteki robot simgesine bas, çıkan ayarı MCP destekleyen bir yapay zek�
 - [Geliştirme](docs/gelistirme.md): kurulum, testler, kodun düzeni, şablon ve çerçeve ekleme
 - [Kendi sahneni yazma](docs/sahne-yazma.md): HTML ile hareketli sahne
 - [Microsoft Store hazırlığı](docs/microsoft-store.md)
+- [Güncelleme ve bildirimler](docs/bildirim.md)
 - [Reklam alanı](docs/reklam.md)
 - [Gizlilik politikası](GIZLILIK.md)
 

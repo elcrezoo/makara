@@ -9,6 +9,7 @@ import { Home } from './ui/Home'
 import { Inspector, toggleKey } from './ui/Inspector'
 import { Library } from './ui/Library'
 import { Logo } from './ui/Logo'
+import { NoticeButton } from './ui/NoticeButton'
 import { PhotoStage } from './ui/PhotoStage'
 import { SettingsDialog, UpdateButton } from './ui/SettingsDialog'
 import { Timeline, togglePlay } from './ui/Timeline'
@@ -49,6 +50,7 @@ export function App() {
         {started && <Choice label="Bölüm" hideLabel value={doc.mode} onChange={setMode} options={[{ value: 'photo', label: 'Fotoğraf' }, { value: 'video', label: 'Video' }]} />}
         <span className="spacer" />
         <UpdateButton />
+        <NoticeButton />
         {photo && <FileButton accept="image/*" className="btn" onFiles={(f) => void replacePhoto(f)}><ImagePlus /><span>Başka fotoğraf</span></FileButton>}
         {started && (
           <>

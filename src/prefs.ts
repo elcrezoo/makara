@@ -14,9 +14,11 @@ export type Prefs = {
   language: string
   model: string
   adsClosed: number
+  /** Windows bildirimleri. */
+  notify: boolean
 }
 const KEY = 'tercihler'
-const DEFAULTS: Prefs = { short: 1080, fps: 30, level: 1, format: 'jpeg', quality: 92, folder: '', photoSeconds: 4, language: 'turkish', model: SPEECH_MODELS[1].id, adsClosed: 0 }
+const DEFAULTS: Prefs = { short: 1080, fps: 30, level: 1, format: 'jpeg', quality: 92, folder: '', photoSeconds: 4, language: 'turkish', model: SPEECH_MODELS[1].id, adsClosed: 0, notify: true }
 
 const read = (): Partial<Prefs> => {
   try {

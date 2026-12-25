@@ -3,6 +3,8 @@ name: Windows
 on:
   push:
     branches: [main]
+    # Reklam, duyuru ve belge değişikliği yeni sürüm çıkarmaz.
+    paths-ignore: ['reklam/**', 'bildirim/**', 'docs/**', '**.md', '.github/ISSUE_TEMPLATE/**']
   workflow_dispatch:
 permissions:
   contents: write
@@ -17,7 +19,7 @@ jobs:
       run:
         shell: bash
     env:
-      VERSION: 1.3.${{ github.run_number }}
+      VERSION: 1.4.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,6 +34,8 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: false
       - name: Paketlenmiş uygulamayı dene
         run: MAKARA_EXE="$(cygpath -w "$PWD/release/win-unpacked/Makara.exe")" npm run test:desktop
+      - name: Güncellemeyi dene
+        run: node tests/e2e/guncelleme.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -4,6 +4,7 @@ import { exportAudio, exportGif, exportVideo, videoExportSize } from '../engine/
 import { saveBlob } from '../save'
 import { prepareScenes, useStore } from '../store'
 import { videoLength } from '../timeline'
+import { notify } from '../notices'
 import { usePrefs } from '../prefs'
 import { Sponsor } from './Sponsor'
 import { Choice, Slider } from './controls'
@@ -67,6 +68,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       const ext = photo ? { jpeg: 'jpg', png: 'png', webp: 'webp' }[format] : kind
       const r = { blob, name: `${project?.name ?? 'makara'}-${stamp()}.${ext}`, url: URL.createObjectURL(blob) }
       setResult(r)
+      if (video && !document.hasFocus()) notify('Kayıt hazır', r.name)
       await save(r)
     } catch (e) {
       if (!ac.signal.aborted) {

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, Notification, protocol, session, shell } from 'electron'
 import { randomBytes } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
@@ -19,6 +19,8 @@ if (process.env.MAKARA_HOME) {
 }
 const DIST = join(__dirname, '../dist')
 const ORIGIN = 'app://makara'
+// Windows bildirimleri kısayoldaki kimlikle eşleşmeli. Store sürümünde kimliği paket verir.
+if (process.platform === 'win32' && !process.windowsStore) app.setAppUserModelId('com.elcrezoo.makara')
 const hidden = process.argv.includes('--hidden')
 
 // Yapay zekâ modelleri birden çok çekirdek kullanabilsin.
@@ -262,6 +264,21 @@ const show = () => {
 
 const bar = () => (nativeTheme.themeSource === 'dark' ? { color: '#0b0c0e', symbolColor: '#f1f3f6', height: 45 } : { color: '#d9dbe0', symbolColor: '#17181c', height: 45 })
 
+// Çöp toplayıcı, tıklanmayı bekleyen bildirimi silmesin.
+const notices = new Set<Notification>()
+function notify(title: string, body: string, link?: string) {
+  // Yapay zekâ aracının gizli açtığı uygulama bildirim göndermez.
+  if (!win?.isVisible() || !Notification.isSupported()) return
+  const n = new Notification({ title: String(title).slice(0, 80), body: String(body).slice(0, 240), icon: join(DIST, 'icon.png') })
+  notices.add(n)
+  if (notices.size > 10) notices.delete([...notices][0])
+  n.on('click', () => {
+    show()
+    if (link?.startsWith('https://')) void shell.openExternal(link)
+  })
+  n.show()
+}
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 900, minHeight: 600, show: false, backgroundColor: '#0b0c0e', title: NAME, autoHideMenuBar: true,
@@ -288,7 +305,7 @@ else {
     session.defaultSession.setPermissionRequestHandler((_w, permission, done) => done(permission === 'clipboard-sanitized-write' || permission === 'media'))
 
     const handlers: Record<string, (...a: never[]) => unknown> = {
-      register, listProjects, createProject, writeProject, save, saveTo, agentInfo, addFile, renameProject, checkUpdate, installUpdate,
+      register, listProjects, createProject, writeProject, save, saveTo, notify, agentInfo, addFile, renameProject, checkUpdate, installUpdate,
       appInfo: () => ({ version: app.getVersion(), store: !!process.windowsStore }),
       chooseFolder: async () => {
         const r = await dialog.showOpenDialog(win!, { properties: ['openDirectory', 'createDirectory'] })

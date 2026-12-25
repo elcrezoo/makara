@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { running, type Ad } from '../../src/ads'
+import { current, untold } from '../../src/notices'
 import { ANIMS, LOOPS } from '../../src/engine/anim'
 import { FRAMES } from '../../src/engine/frames'
 import { EFFECTS, TRANSITIONS } from '../../src/engine/glsl'
@@ -66,4 +67,14 @@ it('hız eğrisi kaynağı boşluksuz böler, kısa klibi geri çevirir', () => 
     expect(clipsLength(parts)).toBeCloseTo(r.steps.reduce((a, [part, speed]) => a + (part * 8) / speed, 0))
   }
   expect(rampClip(newClip('v', 'video', 0.3), 'mermi')).toBeNull()
+})
+
+it('duyurular süresine göre süzülür, kurulumdan öncekiler bildirilmez', () => {
+  const n = (id: string, tarih: string, more = {}) => ({ id, baslik: 'b', metin: 'm', tarih, ...more })
+  const now = Date.parse('2027-01-10T12:00:00Z')
+  const list = current([n('eski', '2026-12-01'), n('yeni', '2027-01-09'), n('gelecek', '2027-02-01'), n('biten', '2027-01-01', { bitis: '2027-01-05' }), n('kotu', '2027-01-09', { baglanti: 'http://x' })], now)
+  expect(list.map((x) => x.id)).toEqual(['yeni', 'eski'])
+  const seen = { since: Date.parse('2027-01-01'), told: [], read: [] }
+  expect(untold(list, seen).map((x) => x.id)).toEqual(['yeni'])
+  expect(untold(list, { ...seen, told: ['yeni'] })).toEqual([])
 })

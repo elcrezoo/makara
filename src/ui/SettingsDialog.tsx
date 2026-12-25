@@ -4,12 +4,16 @@ import { create } from 'zustand'
 import type { UpdateState } from '../../electron/bridge'
 import { LANGUAGES, SPEECH_MODELS } from '../ai'
 import { resetPrefs, setPrefs, usePrefs } from '../prefs'
+import { notify } from '../notices'
 import { setTheme, theme, type Theme } from '../theme'
 import { Choice, Slider } from './controls'
 import { Logo } from './Logo'
 
 const useUpdate = create<{ update: UpdateState | null }>(() => ({ update: null }))
-window.desktop?.onUpdate((update) => useUpdate.setState({ update }))
+window.desktop?.onUpdate((update) => {
+  if (update.state === 'ready' && useUpdate.getState().update?.state !== 'ready') notify(`Makara ${update.version} hazır`, 'Yeni sürüm indi. Uygulamayı kapatınca kurulur, istersen yukarıdaki düğmeyle hemen geçebilirsin.')
+  useUpdate.setState({ update })
+})
 
 /** Yeni sürüm indiğinde üst çubukta görünür. */
 export function UpdateButton() {
@@ -60,6 +64,12 @@ function General() {
     <>
       <Choice label="Görünüm" value={look} onChange={(t) => { setLook(t); setTheme(t) }} options={[{ value: 'dark', label: 'Koyu' }, { value: 'light', label: 'Açık' }, { value: 'system', label: 'Sisteme uy' }]} />
       <Slider label="Eklenen fotoğrafın süresi" value={p.photoSeconds} min={1} max={10} step={0.5} reset={4} format={(v) => `${v.toLocaleString('tr')} sn`} onChange={(photoSeconds) => setPrefs({ photoSeconds })} />
+      {window.desktop && (
+        <label className="setting">
+          <div><b>Windows bildirimleri</b><p>Yeni sürüm, duyuru ve arka planda biten kayıtlar haber verilir.</p></div>
+          <input type="checkbox" className="switch" role="switch" checked={p.notify} onChange={(e) => setPrefs({ notify: e.target.checked })} />
+        </label>
+      )}
       <button className="btn" onClick={() => { resetPrefs(); setTheme('dark'); setLook('dark') }}>Ayarları başlangıca döndür</button>
     </>
   )
@@ -135,7 +145,7 @@ function About() {
       <div className="about"><Logo size={56} /><div><b>Makara</b><p>{info ? `Sürüm ${info.version}` : 'Video ve fotoğraf düzenleyici'}</p><p>Geliştirici: <a href="https://github.com/elcrezoo" target="_blank" rel="noreferrer">elcrezoo</a></p></div></div>
       {info && !info.store && (
         <div className="setting">
-          <div><b>Güncelleme</b><p>{u ? `${STATUS[u.state]}${u.state === 'downloading' && u.progress ? ` (%${Math.floor(u.progress)})` : ''}` : 'Yeni sürümler kendiliğinden iner.'}</p></div>
+          <div><b>Güncelleme</b><p>{u ? `${STATUS[u.state]}${u.state === 'downloading' && u.progress ? ` (%${Math.floor(u.progress)})` : ''}` : 'Yeni sürümler kendiliğinden iner, uygulama kapanınca kurulur.'}</p></div>
           {u?.state === 'ready' ? <button className="btn primary" onClick={() => void window.desktop!.installUpdate()}>Yeniden başlat</button>
             : <button className="btn" disabled={u?.state === 'checking' || u?.state === 'downloading'} onClick={() => void window.desktop!.checkUpdate()}>Güncellemeyi denetle</button>}
         </div>

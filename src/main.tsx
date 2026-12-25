@@ -2,12 +2,14 @@ import { createRoot } from 'react-dom/client'
 import './styles.css'
 import { listenAgent } from './agent'
 import { App } from './App'
+import { startNotices } from './notices'
 import { applyTheme } from './theme'
 
 applyTheme()
 createRoot(document.getElementById('root')!).render(<App />)
 
 listenAgent()
+startNotices()
 if (import.meta.env.PROD && !window.desktop && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {})
 
 // Açılış ekranı: arayüz ve temel yazı tipleri hazır olunca, makara bir tur atmışsa kalkar.

@@ -1,0 +1,35 @@
+# Actions sayfasından doldurulan formu duyuru listesine ekler. Açık olan uygulamalar en geç iki saat içinde bildirir.
+name: Bildirim gönder
+on:
+  workflow_dispatch:
+    inputs:
+      baslik: { description: Başlık, required: true, type: string }
+      metin: { description: Kısa metin, required: true, type: string }
+      baglanti: { description: "Bağlantı (isteğe bağlı, https:// ile)", required: false, type: string }
+permissions:
+  contents: write
+concurrency: bildirim
+jobs:
+  ekle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - env:
+          BASLIK: ${{ inputs.baslik }}
+          METIN: ${{ inputs.metin }}
+          BAGLANTI: ${{ inputs.baglanti }}
+          KIM: ${{ github.actor }}
+          KIM_ID: ${{ github.actor_id }}
+        run: |
+          node -e '
+            const fs = require("fs"), f = "bildirim/bildirimler.json", { BASLIK, METIN, BAGLANTI } = process.env
+            if (BAGLANTI && !BAGLANTI.startsWith("https://")) throw new Error("Bağlantı https:// ile başlamalı")
+            const list = JSON.parse(fs.readFileSync(f, "utf8")), tarih = new Date().toISOString()
+            list.unshift({ id: "d" + Date.now(), baslik: BASLIK, metin: METIN, tarih, ...(BAGLANTI ? { baglanti: BAGLANTI } : {}) })
+            fs.writeFileSync(f, JSON.stringify(list.slice(0, 50), null, 2) + "\n")
+          '
+          git config user.name "$KIM"
+          git config user.email "$KIM_ID+$KIM@users.noreply.github.com"
+          git commit -am "Duyuru: $BASLIK"
+          git push

@@ -22,6 +22,8 @@ export type Desktop = {
   setTheme(dark: boolean): Promise<void>
   checkUpdate(): Promise<void>
   installUpdate(): Promise<void>
+  /** Windows bildirimi gösterir. Tıklanınca pencere öne gelir, bağlantı varsa açılır. */
+  notify(title: string, body: string, link?: string): Promise<void>
   onUpdate(fn: (u: UpdateState) => void): void
   /** Kayıt yeri sorar ve dosyayı yazar. Kullanıcı vazgeçerse null. */
   save(data: ArrayBuffer, name: string, path?: string): Promise<string | null>
