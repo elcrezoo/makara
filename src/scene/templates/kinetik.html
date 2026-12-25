@@ -11,7 +11,7 @@ b{grid-area:1/1;font:400 1em/.95 'Archivo Black';letter-spacing:-.04em;text-alig
 <body><script>
 const list=makara.vars.metin.split('\n').filter(x=>x.trim())
 const each=makara.duration/list.length
-const els=list.map((w,i)=>{const b=document.createElement('b');b.textContent=w;b.lang='tr';b.style.color=i%2?'var(--renk)':'var(--yazi)';b.style.fontSize=Math.min(44,150/Math.max(2,w.length))+'vw';document.body.append(b);return b})
+const els=list.map((w,i)=>{const b=document.createElement('b');b.textContent=w;b.lang='tr';b.style.color=i%2?'var(--renk)':'var(--yazi)';b.style.fontSize=Math.min(40,105/Math.max(2,w.length))+'vw';document.body.append(b);return b})
 makara.onFrame(({time})=>{
   const n=Math.min(list.length-1,Math.floor(time/each));const t=time-n*each
   const flip=n%2;document.body.style.background=flip?'color-mix(in srgb,var(--renk) 0%,var(--zemin))':'var(--zemin)'

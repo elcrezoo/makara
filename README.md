@@ -1,31 +1,40 @@
-# Heimer Edit
+<p><img src="public/icon.svg" width="96" alt="Makara logosu"></p>
 
-Windows için video ve fotoğraf düzenleme uygulaması. CapCut gibi zaman çizgisiyle düzenlenir, HyperFrames ve Remotion gibi kodla hareketli sahne üretir, yapay zekâ araçları tarafından da kullanılabilir. Bütün işlem bilgisayarda yapılır, dosyalar hiçbir sunucuya gönderilmez.
+# Makara
+
+Windows için ücretsiz video ve fotoğraf düzenleyici. Zaman çizgisinde keser, birleştirir, geçiş, efekt, yazı ve ses eklersin; hazır hareketli sahnelerle başlık ve tanıtım yaparsın. Dosyaların bilgisayarından çıkmaz.
 
 ## Kurulum
 
-[Releases](../../releases/latest) sayfasından `Heimer-Edit-Kurulum` dosyasını indirip çalıştır. Dosya henüz dijital olarak imzalı değil, bu yüzden Windows ilk açılışta uyarabilir: **Ek bilgi**, sonra **Yine de çalıştır**.
+[Son sürüm](../../releases/latest) sayfasından `Makara-Kurulum` dosyasını indirip çalıştır. Sonraki sürümler uygulamanın içinden iner. Dosya henüz dijital olarak imzalı değil, bu yüzden Windows ilk kurulumda uyarabilir: **Ek bilgi**, sonra **Yine de çalıştır**.
 
-Projeler `Belgeler/Heimer Edit` klasöründe durur. Kullandığın video ve fotoğraflar kopyalanmaz; yerlerini değiştirirsen proje onları bulamaz.
+Projeler `Belgeler/Makara` klasöründe durur. Video ve fotoğraflar kopyalanmaz; yerlerini değiştirirsen proje onları bulamaz.
 
 ## Neler yapıyor
 
-**Video:** klip birleştirme, bölme, kırpma, sıralama, hız, 7 geçiş, kamera hareketi, görüntü üstüne katman, giriş ve çıkış animasyonları, zamanlı yazılar, SRT altyazı, birden çok ses kanalı, filtre ve renk. 9:16, 4:5, 1:1 ve 16:9 karelerde 1080p'ye kadar MP4.
+- **Kurgu:** bölme, kırpma, sıralama, hız, yatay çevirme, kareyi dondurma, üst katmanlar, karışım modları, müziğin vuruşuna göre kesme
+- **Geçiş ve efekt:** 31 geçiş, 30 görüntü efekti, hazır filtreler ve renk ayarları
+- **Animasyon:** giriş, çıkış ve döngü animasyonları, konum, boyut, dönüş ve saydamlık için anahtar kareler
+- **Yazı:** 22 hazır stil, 18 yazı tipi, harf harf ve kelime kelime canlanan yazılar, çıkartmalar
+- **Altyazı:** konuşmadan otomatik altyazı, SRT dosyası açma
+- **Kesme:** fotoğrafta arka planı silme, yeşil ve mavi perde, 6 maske
+- **Ses:** müzik kanalları, 20 ses efekti, ses kaydı, ses değiştirme
+- **Sahneler:** 14 hareketli şablon; formdan ya da HTML ile değiştirilir
+- **Fotoğraf:** filtre, renk, efekt, kırpma, ufuk düzeltme, yazı
+- **Kayıt:** MP4, GIF, yalnız ses (WAV), JPG, PNG, WebP
 
-**Sahneler:** 8 hazır hareketli şablon (başlık, isim bandı, ürün kartı, maddeler, sayaç, grafik, alıntı, kapanış). Metin, renk ve fotoğrafları formdan değişir. İstersen kendi sahneni HTML ile yazarsın.
-
-**Fotoğraf:** filtre, renk, kırpma, ufuk düzeltme, döndürme, yazı. JPG, PNG, WebP.
+Otomatik altyazı ve arka plan silme bilgisayarında çalışır. Gereken model ilk kullanımda bir kez indirilir.
 
 ## Yapay zekâ ile kullanma
 
-Uygulamada sağ üstteki robot simgesine bas, çıkan ayarı MCP destekleyen bir yapay zekâ uygulamasına ekle. Araç; proje açar, dosya, yazı, altyazı ve sahne ekler, kareleri görüp düzeltir, videoyu kaydeder. Yaptığı her adım açık olan uygulamada görünür ve geri alınabilir.
+Sağ üstteki robot simgesine bas, çıkan ayarı MCP destekleyen bir yapay zekâ uygulamasına ekle. Araç; proje açar, dosya, yazı, efekt, altyazı ve sahne ekler, kareleri görüp düzeltir, videoyu kaydeder. Her adım açık olan uygulamada görünür ve geri alınabilir.
 
 Aynı araçlar komut satırından da çalışır (kaynak koddan):
 
 ```sh
 npm run build:desktop
-node dist-electron/heimer.cjs araçlar
-HEIMER_APP=node_modules/electron/dist/electron HEIMER_APP_ARGS=. node dist-electron/heimer.cjs new_project '{"name":"Tanıtım","aspect":"9:16"}'
+node dist-electron/makara.cjs araçlar
+MAKARA_APP=node_modules/electron/dist/electron MAKARA_APP_ARGS=. node dist-electron/makara.cjs new_project '{"name":"Tanıtım","aspect":"9:16"}'
 ```
 
 ## Kendi sahneni yazma
@@ -38,9 +47,9 @@ Sahne, tek bir HTML sayfasıdır. Saati uygulama yürütür ve sayfayı kare kar
   <h1 data-var="yazi"></h1>
   <script>
     const h = document.querySelector('h1')
-    heimer.onFrame(({ frame, time, progress }) => {
-      h.style.opacity = heimer.interpolate(frame, [0, 15], [0, 1])
-      h.style.transform = `scale(${heimer.spring(time)})`
+    makara.onFrame(({ frame, time, progress }) => {
+      h.style.opacity = makara.interpolate(frame, [0, 15], [0, 1])
+      h.style.transform = `scale(${makara.spring(time)})`
     })
   </script>
 </body>
@@ -58,9 +67,13 @@ Sahne, tek bir HTML sayfasıdır. Saati uygulama yürütür ve sayfayı kare kar
 | --- | --- |
 | Boşluk | Oynat, duraklat |
 | S | Böl |
+| K | Anahtar kare ekle, kaldır |
 | Delete | Seçileni sil |
+| Ctrl+D | Çoğalt |
 | Sol, sağ ok | Bir kare geri, ileri (Shift ile bir saniye) |
+| Home, End | Başa, sona git |
 | Ctrl+Z, Ctrl+Shift+Z | Geri al, yinele |
+| Ctrl+S | Kaydet |
 
 ## Geliştirme
 
@@ -71,20 +84,27 @@ npm install
 npm run desktop        # masaüstü uygulamasını açar
 npm run dev            # tarayıcı sürümü (sahneler ve MCP yok)
 npm run dist           # Windows'ta kurulum dosyası üretir
+npm run store          # Windows'ta Microsoft Store paketi üretir
 npm test               # hesaplamalar
 npm run test:desktop   # masaüstü uygulamasını baştan sona dener
 npm run build && npm run test:e2e   # tarayıcı sürümü (Chrome ve ffmpeg gerekir)
 ```
 
-- `electron/`: masaüstü kabuğu, sahne çizimi, komut satırı ve MCP köprüsü
+- `electron/`: masaüstü kabuğu, sahne çizimi, güncelleme, komut satırı ve MCP köprüsü
 - `src/engine/compose.ts`: bir kareyi çizer; önizleme ve kayıt aynı kodu kullanır
-- `src/engine/player.ts`, `src/engine/exportVideo.ts`: canlı oynatma ve MP4 kaydı
+- `src/engine/fx.ts`, `src/engine/glsl.ts`: geçişler, efektler, perde ve maske
+- `src/engine/player.ts`, `src/engine/exportVideo.ts`: canlı oynatma ve kayıt
+- `src/ai/`: konuşma tanıma ve arka plan silme
 - `src/scene/`: sahne çalışma ortamı ve şablonlar
 - `src/agent.ts`, `src/agentTools.ts`: yapay zekâ araçları
-- `src/timeline.ts`, `src/store.ts`: zaman çizgisi hesapları, belge ve geri alma
+- `src/timeline.ts`, `src/keys.ts`, `src/store.ts`: zaman çizgisi, anahtar kareler, belge ve geri alma
+
+`main` dalına giden her güncelleme Windows'ta denenir ve yeni sürüm olarak yayınlanır.
 
 ## Bilinen sınırlar
 
 - iPhone'un HEVC videoları ve HEIC fotoğrafları, bilgisayar desteklemiyorsa açılmaz.
+- Arka plan silme yalnız fotoğraflarda çalışır; videoda yeşil perde kullanılır.
 - Kayıt bellekte hazırlanır; çok uzun videolarda bellek yetmeyebilir.
-- Yazı ve katmanlarda serbest anahtar kare (keyframe) henüz yok.
+
+[Gizlilik](GIZLILIK.md) · [Microsoft Store hazırlığı](docs/microsoft-store.md)

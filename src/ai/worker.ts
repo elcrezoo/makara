@@ -63,7 +63,8 @@ async function transcribe({ audio, model, language }: Extract<Request, { kind: '
     for (const c of r.chunks ?? []) {
       const text = c.text.trim()
       const start = base + c.timestamp[0]
-      if (text) words.push({ text, start, end: base + (c.timestamp[1] ?? c.timestamp[0] + 0.3) })
+      // Parçanın son kelimesi bazen sessizliğin sonuna kadar uzuyor.
+      if (text) words.push({ text, start, end: Math.min(base + (c.timestamp[1] ?? c.timestamp[0] + 0.3), start + 1.5, to / RATE) })
     }
   }
   send({ words })

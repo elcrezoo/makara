@@ -12,12 +12,12 @@ concurrency:
 jobs:
   paket:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         shell: bash
     env:
-      VERSION: 0.2.${{ github.run_number }}
+      VERSION: 1.0.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -41,6 +41,17 @@ jobs:
             tests/e2e/out/masaustu/*.jpg
           retention-days: 7
       - name: Yayınla
-        run: gh release create "v$VERSION" release/Makara-Kurulum-*.exe --target "$GITHUB_SHA" --title "Makara $VERSION" --notes "Kurulum dosyasını indirip çalıştır."
+        run: |
+          gh release create "v$VERSION" release/Makara-Kurulum-*.exe release/Makara-Kurulum-*.exe.blockmap release/latest.yml \
+            --target "$GITHUB_SHA" --title "Makara $VERSION" --notes "Makara-Kurulum dosyasını indirip çalıştır. Kurulu olan Makara kendini günceller."
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Microsoft Store paketi
+        run: npm run store -- --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: microsoft-store
+          path: release/Makara-Store-*.appx
+          retention-days: 30

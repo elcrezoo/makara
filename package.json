@@ -1,6 +1,6 @@
 {
   "name": "makara",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "description": "Video ve fotoğraf düzenleyici",
   "scripts": {
     "dev": "node scripts/varliklar.mjs && vite",
@@ -11,7 +11,7 @@
     "test": "vitest run tests/unit",
     "test:e2e": "node tests/e2e/run.mjs",
     "test:desktop": "node tests/e2e/desktop.mjs",
-    "store": "npm run build:desktop && electron-builder --win appx --config.appx.applicationId=Makara"
+    "store": "npm run build:desktop && electron-builder --win appx"
   },
   "devDependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
@@ -103,6 +103,8 @@
       "repo": "makara"
     },
     "appx": {
+      "applicationId": "Makara",
+      "artifactName": "Makara-Store-${version}.${ext}",
       "identityName": "elcrezoo.Makara",
       "publisher": "CN=00000000-0000-0000-0000-000000000000",
       "publisherDisplayName": "elcrezoo",
