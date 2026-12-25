@@ -7,7 +7,7 @@ export function AgentDialog({ onClose }: { onClose: () => void }) {
   const [copied, setCopied] = useState(false)
   useEffect(() => {
     ref.current?.showModal()
-    void window.desktop!.agentInfo().then((i) => setConfig(JSON.stringify({ mcpServers: { 'heimer-edit': i } }, null, 2)))
+    void window.desktop!.agentInfo().then((i) => setConfig(JSON.stringify({ mcpServers: { 'makara': i } }, null, 2)))
   }, [])
   return (
     <dialog ref={ref} className="agent" onClose={onClose}>

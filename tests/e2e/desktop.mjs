@@ -1,5 +1,5 @@
 // Masaüstü uygulamasını açar; komut bağlantısı ve arayüzle bir video hazırlayıp kaydeder.
-// Dış araç istemez: kullandığı dosyaları kendisi üretir. HEIMER_EXE verilirse paketlenmiş uygulamayı dener.
+// Dış araç istemez: kullandığı dosyaları kendisi üretir. MAKARA_EXE verilirse paketlenmiş uygulamayı dener.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -12,11 +12,11 @@ const root = fileURLToPath(new URL('../..', import.meta.url))
 const out = join(root, 'tests/e2e/out/masaustu')
 rmSync(out, { recursive: true, force: true })
 mkdirSync(out, { recursive: true })
-const exe = process.env.HEIMER_EXE ?? createRequire(import.meta.url)('electron')
+const exe = process.env.MAKARA_EXE ?? createRequire(import.meta.url)('electron')
 const flags = process.platform === 'linux' ? ['--no-sandbox', '--enable-unsafe-swiftshader'] : []
-const args = process.env.HEIMER_EXE ? flags : [root, ...flags]
-const cli = process.env.HEIMER_EXE ? join(dirname(exe), 'resources/agent/heimer.cjs') : join(root, 'dist-electron/heimer.cjs')
-const env = { ...process.env, HEIMER_HOME: out, HEIMER_APP: exe, HEIMER_APP_ARGS: args.join(' ') }
+const args = process.env.MAKARA_EXE ? flags : [root, ...flags]
+const cli = process.env.MAKARA_EXE ? join(dirname(exe), 'resources/agent/makara.cjs') : join(root, 'dist-electron/makara.cjs')
+const env = { ...process.env, MAKARA_HOME: out, MAKARA_APP: exe, MAKARA_APP_ARGS: args.join(' ') }
 
 const wav = (file, hz, seconds) => {
   const n = 48000 * seconds
@@ -173,7 +173,7 @@ const steps = {
   async 'uygulama kapanıp kendiliğinden açılınca proje yerinde'() {
     const before = await ai.call('get_project')
     await app.close()
-    const saved = JSON.parse(readFileSync(join(out, 'Heimer Edit', before.project, 'proje.json'), 'utf8'))
+    const saved = JSON.parse(readFileSync(join(out, 'Makara', before.project, 'proje.json'), 'utf8'))
     assert.equal(saved.doc.video.clips.length, before.clips.length)
     // Uygulama kapalı: köprü onu gizli olarak açmalı.
     const list = await ai.call('list_projects')

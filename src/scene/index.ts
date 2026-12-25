@@ -41,7 +41,7 @@ export function buildScene(s: Pick<Scene, 'html' | 'vars' | 'duration'>, o: Opti
   for (const v of sceneVars(s.html)) if (v.type === 'image' && values[v.id]) values[v.id] = o.image(values[v.id])
   const cfg = { fps: SCENE_FPS, duration: s.duration, width: o.width, height: o.height, values, live: !!o.live, poster: o.poster ?? 0 }
   const json = JSON.stringify(cfg).replace(/</g, '\\u003c')
-  const head = `<link rel="stylesheet" href="app://heimer/fonts/fonts.css"><script>${runtime.replace('__CONFIG__', () => json)}</script>`
+  const head = `<link rel="stylesheet" href="app://makara/fonts/fonts.css"><script>${runtime.replace('__CONFIG__', () => json)}</script>`
   const html = /<html[\s>]/i.test(s.html) ? s.html : `<!doctype html><html><body style="margin:0">${s.html}</body></html>`
   return html.replace(/<html[^>]*?(?:'[^']*'[^>]*?|"[^"]*"[^>]*?)*>/i, (m) => m + head)
 }

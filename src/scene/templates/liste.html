@@ -17,7 +17,7 @@ path{fill:none;stroke:var(--isaret);stroke-width:3.4;stroke-linecap:round;stroke
 </style>
 <body><h1 data-var="baslik"></h1><ul></ul>
 <script>
-heimer.vars.maddeler.split('\n').filter(x=>x.trim()).forEach((m,i)=>{
+makara.vars.maddeler.split('\n').filter(x=>x.trim()).forEach((m,i)=>{
   const li=document.createElement('li'),d=.7+i*.55
   li.innerHTML='<svg viewBox="0 0 24 24"><path pathLength="1" d="M4 13l5.5 5.5L20 6"/></svg><span></span>'
   li.querySelector('path').style.animationDelay=d+.15+'s';const s=li.querySelector('span');s.textContent=m;s.style.animationDelay=d+'s'

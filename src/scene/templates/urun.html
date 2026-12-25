@@ -19,10 +19,10 @@ strong{grid-area:1/2/3/3;font:400 11vmin/.9 'Bebas Neue'}
 <body><main><figure><img data-var="resim" alt=""></figure><section><h1 data-var="ad"></h1><p data-var="not"></p><strong data-var="fiyat"></strong></section></main>
 <script>
 const m=document.querySelector('main'),g=document.querySelector('img'),f=document.querySelector('strong')
-heimer.onFrame(({time,progress})=>{
-  const s=heimer.spring(time,{stiffness:90,damping:13})
+makara.onFrame(({time,progress})=>{
+  const s=makara.spring(time,{stiffness:90,damping:13})
   m.style.transform=`translateY(${(1-s)*110}vmin) rotate(${(1-s)*-10}deg)`
   g.style.transform=`scale(${1.15-.15*progress})`
-  f.style.transform=`scale(${heimer.spring(time-.7,{stiffness:220,damping:11})})`
+  f.style.transform=`scale(${makara.spring(time-.7,{stiffness:220,damping:11})})`
 })
 </script></body></html>

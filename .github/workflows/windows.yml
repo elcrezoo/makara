@@ -31,7 +31,7 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
       - name: Paketlenmiş uygulamayı dene
-        run: HEIMER_EXE="$(cygpath -w "$PWD/release/win-unpacked/Heimer Edit.exe")" npm run test:desktop
+        run: MAKARA_EXE="$(cygpath -w "$PWD/release/win-unpacked/Makara.exe")" npm run test:desktop
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -41,6 +41,6 @@ jobs:
             tests/e2e/out/masaustu/*.jpg
           retention-days: 7
       - name: Yayınla
-        run: gh release create "v$VERSION" release/Heimer-Edit-Kurulum-*.exe --target "$GITHUB_SHA" --title "Heimer Edit $VERSION" --notes "Kurulum dosyasını indirip çalıştır."
+        run: gh release create "v$VERSION" release/Makara-Kurulum-*.exe --target "$GITHUB_SHA" --title "Makara $VERSION" --notes "Kurulum dosyasını indirip çalıştır."
         env:
           GH_TOKEN: ${{ github.token }}

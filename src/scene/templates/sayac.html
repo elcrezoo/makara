@@ -12,12 +12,12 @@ p{margin:2vmin 0 0;font:600 6.4vmin/1.2 'Archivo Variable'}
 </style>
 <body><b></b><p data-var="metin"></p>
 <script>
-const b=document.querySelector('b'),p=document.querySelector('p'),hedef=Number(String(heimer.vars.sayi).replace(',','.'))||0
-const uzun=(hedef.toLocaleString('tr')+heimer.vars.ek).length
+const b=document.querySelector('b'),p=document.querySelector('p'),hedef=Number(String(makara.vars.sayi).replace(',','.'))||0
+const uzun=(hedef.toLocaleString('tr')+makara.vars.ek).length
 if(uzun>6)b.style.fontSize=34*6/uzun+'vmin'
-heimer.onFrame(({time})=>{
-  b.textContent=Math.round(heimer.interpolate(time,[.2,2.2],[0,hedef],'out')).toLocaleString('tr')+(time>2?heimer.vars.ek:'')
-  b.style.transform=`scale(${1+.06*Math.sin(Math.PI*heimer.interpolate(time,[2.1,2.5],[0,1]))})`
-  p.style.opacity=heimer.interpolate(time,[.5,1.1],[0,1])
+makara.onFrame(({time})=>{
+  b.textContent=Math.round(makara.interpolate(time,[.2,2.2],[0,hedef],'out')).toLocaleString('tr')+(time>2?makara.vars.ek:'')
+  b.style.transform=`scale(${1+.06*Math.sin(Math.PI*makara.interpolate(time,[2.1,2.5],[0,1]))})`
+  p.style.opacity=makara.interpolate(time,[.5,1.1],[0,1])
 })
 </script></body></html>

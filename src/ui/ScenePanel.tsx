@@ -16,8 +16,8 @@ h1 { margin: 0; color: #fff; font: 400 16vmin/1 'Archivo Black'; }
 <h1 data-var="yazi"></h1>
 <script>
 const h = document.querySelector('h1')
-heimer.onFrame(({ time }) => {
-  h.style.transform = \`scale(\${heimer.spring(time)})\`
+makara.onFrame(({ time }) => {
+  h.style.transform = \`scale(\${makara.spring(time)})\`
 })
 </script>
 </body>

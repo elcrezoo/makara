@@ -6,3 +6,4 @@ tests/e2e/out/
 public/fonts/
 dist-electron/
 release/
+public/ort/

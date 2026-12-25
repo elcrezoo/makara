@@ -1,89 +1,195 @@
-import { applyAnim } from './anim'
-import type { Rect, TextLayer } from '../model'
+import { applyPose, poseAt, unitPose, type Pose } from './anim'
+import { clamp, type Rect, type TextLayer } from '../model'
 
-export const FONTS = [
-  { family: 'Archivo Black', name: 'Kalın' },
-  { family: 'Bebas Neue', name: 'Afiş' },
-  { family: 'Archivo Variable', name: 'Sade' },
-  { family: 'DM Serif Display', name: 'Serif' },
-  { family: 'Caveat', name: 'El yazısı' },
+export const FONTS: { family: string; name: string; weight?: number }[] = [
+  { family: 'Archivo Black', name: 'Kalın' }, { family: 'Bebas Neue', name: 'Afiş' }, { family: 'Anton', name: 'Manşet' }, { family: 'Poppins', name: 'Yuvarlak', weight: 700 },
+  { family: 'Archivo Variable', name: 'Sade', weight: 600 }, { family: 'Playfair Display', name: 'Dergi', weight: 700 }, { family: 'DM Serif Display', name: 'Serif' },
+  { family: 'Abril Fatface', name: 'Şık' }, { family: 'Caveat', name: 'El yazısı', weight: 600 }, { family: 'Pacifico', name: 'Fırça' }, { family: 'Lobster', name: 'Tabela' },
+  { family: 'Dancing Script', name: 'Davetiye', weight: 700 }, { family: 'Bangers', name: 'Çizgi roman' }, { family: 'Titan One', name: 'Tombul' }, { family: 'Righteous', name: 'Retro' },
+  { family: 'Russo One', name: 'Spor' }, { family: 'Press Start 2P', name: 'Piksel' }, { family: 'Monoton', name: 'Neon tabela' },
 ]
+const fontCss = (family: string, px: number) => `${FONTS.find((f) => f.family === family)?.weight ?? 400} ${px}px "${family}", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`
 
 type Ctx = CanvasRenderingContext2D
-
-const lineHeight = 1.15
+type Line = { text: string; width: number; first: number }
 
 function layout(ctx: Ctx, W: number, H: number, t: TextLayer) {
   const px = t.size * Math.min(W, H)
-  ctx.font = `${t.font === 'Archivo Variable' ? 600 : 400} ${px}px "${t.font}", sans-serif`
+  ctx.font = fontCss(t.font, px)
+  ctx.letterSpacing = `${t.spacing * px}px`
+  const wide = (s: string) => ctx.measureText(s).width - (s ? t.spacing * px : 0)
   const max = W * 0.92
-  const lines: string[] = []
-  for (const raw of t.text.split('\n')) {
+  const text = t.upper ? t.text.toLocaleUpperCase('tr') : t.text
+  const lines: Line[] = []
+  let first = 0
+  const push = (s: string) => {
+    lines.push({ text: s, width: wide(s), first })
+    first += (s.match(/\S+/g) ?? []).length
+  }
+  for (const raw of text.split('\n')) {
     let line = ''
     for (const word of raw.split(' ')) {
       const next = line ? `${line} ${word}` : word
-      if (line && ctx.measureText(next).width > max) {
-        lines.push(line)
+      if (line && wide(next) > max) {
+        push(line)
         line = word
       } else line = next
     }
-    lines.push(line)
+    push(line)
   }
-  const width = Math.max(px * 0.5, ...lines.map((l) => ctx.measureText(l).width))
-  return { px, lines, width, height: lines.length * px * lineHeight }
+  const width = Math.max(px * 0.5, ...lines.map((l) => l.width))
+  return { px, lines, width, height: lines.length * px * t.lineHeight, words: first }
 }
 
-/** Kaç harfin göründüğü. Yazı yerinden oynamasın diye satırlar tam metne göre dizilir. */
-function visibleChars(t: TextLayer, time: number): number {
-  const length = t.end - t.start
+type Piece = { text: string; x: number; y: number; w: number; pose: Pose | null; color: string | null }
+
+/** Yazıyı, birlikte hareket eden parçalara ayırır: tüm satır, kelime ya da harf. */
+function pieces(ctx: Ctx, t: TextLayer, l: ReturnType<typeof layout>, left: number, top: number, time?: number): Piece[] {
+  const { px, lines, width, words } = l
+  const chars = lines.reduce((n, x) => n + [...x.text].length, 0)
+  const rainbow = t.loop === 'rainbow' && time !== undefined
+  const spoken = t.highlight && time !== undefined ? spokenWord(t, words, time) : -1
+  const probe = time === undefined ? null : unitPose(t, time, { char: 0, chars, word: 0, words })
+  const byChar = !!probe && ([t.enter, t.exit].some((k) => ['type', 'letters', 'rain', 'bounce', 'scatter'].includes(k)) || t.loop === 'wave')
+  const out: Piece[] = []
+  let char = 0
+  lines.forEach((line, i) => {
+    const y = top + (i + 0.53) * px * t.lineHeight
+    const x0 = left + (t.align === 'left' ? 0 : t.align === 'right' ? width - line.width : (width - line.width) / 2)
+    const at = (index: number) => x0 + (index ? ctx.measureText(line.text.slice(0, index)).width : 0)
+    const add = (text: string, index: number, word: number, c: number) => {
+      const pose = time === undefined ? null : unitPose(t, time, { char: c, chars, word, words })
+      const color = rainbow ? `hsl(${(c * 24 - time! * 160) % 360} 95% 62%)` : spoken >= 0 && word === spoken ? t.highlight : null
+      out.push({ text, x: at(index), y, w: ctx.measureText(text).width - t.spacing * px, pose, color })
+    }
+    if (!byChar && !rainbow && !probe && spoken < 0) add(line.text, 0, -1, char)
+    else {
+      let word = line.first
+      for (const m of line.text.matchAll(/\S+/g)) {
+        const before = [...line.text.slice(0, m.index)].length
+        if (byChar || rainbow) {
+          let index = m.index
+          for (const [k, ch] of [...m[0]].entries()) {
+            add(ch, index, word, char + before + k)
+            index += ch.length
+          }
+        } else add(m[0], m.index, word, char + before)
+        word++
+      }
+    }
+    char += [...line.text].length
+  })
+  return out
+}
+
+/** O anda söylenen kelimenin sırası. Zamanlar yoksa kelimeler süreye eşit dağıtılır. */
+export function spokenWord(t: Pick<TextLayer, 'words' | 'start' | 'end'>, count: number, time: number) {
   const at = time - t.start
-  if (t.enter === 'type') return Math.floor(at / Math.min(0.05, (length * 0.6) / Math.max(1, t.text.length)))
-  if (t.enter !== 'words') return Infinity
-  const words = [...t.text.matchAll(/\S+/g)]
-  const n = Math.floor(at / Math.min(0.32, (length * 0.75) / words.length)) + 1
-  return n >= words.length ? Infinity : words[n].index
+  if (t.words.length !== count) return clamp(Math.floor((at / (t.end - t.start)) * count), 0, count - 1)
+  return t.words.findLastIndex((w) => at >= w.t)
 }
 
+const alphaHex = (c: string, a: number) => c + Math.round(clamp(a, 0, 1) * 255).toString(16).padStart(2, '0')
+
+/** `t`, anahtar kareleri uygulanmış yazıdır. `time` verilmezse hareketsiz çizilir. */
 export function drawText(ctx: Ctx, W: number, H: number, t: TextLayer, time?: number) {
-  ctx.save()
-  if (time !== undefined) applyAnim(ctx, t, time, t.x * W, t.y * H, W, H)
-  const { px, lines, width, height } = layout(ctx, W, H, t)
+  const S = Math.min(W, H)
   const cx = t.x * W
-  const top = t.y * H - height / 2
+  const cy = t.y * H
+  const { style } = t
+  ctx.save()
+  if (time !== undefined) applyPose(ctx, poseAt(t, time), cx, cy, S)
+  ctx.globalAlpha *= t.opacity
+  if (t.rotation) {
+    ctx.translate(cx, cy)
+    ctx.rotate((t.rotation * Math.PI) / 180)
+    ctx.translate(-cx, -cy)
+  }
+  const l = layout(ctx, W, H, t)
+  const { px, width, height } = l
+  const left = cx - width / 2
+  const top = cy - height / 2
   ctx.textBaseline = 'middle'
   ctx.lineJoin = 'round'
-  if (t.style === 'box') {
-    // Kutunun rengi yazının parlaklığına göre seçilir ki yazı hep okunsun.
-    const n = parseInt(t.color.slice(1), 16)
-    const luma = 0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)
-    ctx.fillStyle = luma > 140 ? 'rgba(0,0,0,.78)' : 'rgba(255,255,255,.9)'
-    const pad = px * 0.28
-    ctx.fillRect(cx - width / 2 - pad, top - pad * 0.45, width + pad * 2, height + pad * 0.9)
+  if (style.box) {
+    const pad = px * style.box.pad
+    const h = height + pad * 0.9
+    ctx.fillStyle = alphaHex(style.box.color, style.box.opacity)
+    ctx.beginPath()
+    ctx.roundRect(left - pad, top - pad * 0.45, width + pad * 2, h, (h / 2) * Math.min(1, style.box.round) * (l.lines.length > 1 ? 0.5 : 1))
+    ctx.fill()
   }
-  let left = time === undefined ? Infinity : visibleChars(t, time)
-  lines.forEach((line, i) => {
-    const y = top + (i + 0.53) * px * lineHeight
-    const x = cx - ctx.measureText(line).width / 2
-    const shown = left >= line.length ? line : line.slice(0, Math.max(0, left))
-    left -= line.length + 1
-    if (!shown) return
-    if (t.style === 'outline') {
-      ctx.strokeStyle = '#000'
-      ctx.lineWidth = px * 0.16
-      ctx.strokeText(shown, x, y)
+  const list = pieces(ctx, t, l, left, top, time)
+  const each = (fn: (p: Piece) => void) => {
+    for (const p of list) {
+      if (!p.pose) fn(p)
+      else if (p.pose.a > 0) {
+        ctx.save()
+        applyPose(ctx, p.pose, p.x + p.w / 2, p.y, px)
+        fn(p)
+        ctx.restore()
+      }
     }
-    if (t.style === 'shadow') {
-      ctx.shadowColor = 'rgba(0,0,0,.55)'
-      ctx.shadowBlur = px * 0.22
-      ctx.shadowOffsetY = px * 0.04
+  }
+  const shade = (color: string, blur: number, x = 0, y = 0) => {
+    ctx.shadowColor = color
+    ctx.shadowBlur = blur
+    ctx.shadowOffsetX = x
+    ctx.shadowOffsetY = y
+  }
+  const clear = () => shade('transparent', 0)
+  // Gölge ve ışıma, en dıştaki katmanla birlikte bir kez çizilir.
+  let behind = !!(style.shadow || style.glow)
+  const layer = (paint: (p: Piece) => void) => {
+    if (behind) {
+      if (style.glow) {
+        shade(style.glow.color, px * style.glow.size)
+        each(paint)
+        shade(style.glow.color, px * style.glow.size * 0.4)
+        each(paint)
+      }
+      if (style.shadow) {
+        shade(alphaHex(style.shadow.color, 0.6), px * style.shadow.blur, px * style.shadow.x, px * style.shadow.y)
+        each(paint)
+      }
+      clear()
+      behind = false
     }
-    ctx.fillStyle = t.color
-    ctx.fillText(shown, x, y)
+    each(paint)
+  }
+  if (style.depth) {
+    const n = Math.max(2, Math.ceil(px * style.depth.size))
+    const extra = style.strokes.reduce((a, s) => a + s.width, 0)
+    ctx.fillStyle = ctx.strokeStyle = style.depth.color
+    ctx.lineWidth = px * extra * 2
+    for (let i = n; i > 0; i--) layer((p) => {
+      if (extra) ctx.strokeText(p.text, p.x + i * 0.7, p.y + i)
+      ctx.fillText(p.text, p.x + i * 0.7, p.y + i)
+    })
+  }
+  let reach = style.strokes.reduce((a, s) => a + s.width, 0)
+  for (const s of [...style.strokes].reverse()) {
+    ctx.strokeStyle = s.color
+    ctx.lineWidth = px * reach * 2
+    layer((p) => ctx.strokeText(p.text, p.x, p.y))
+    reach -= s.width
+  }
+  let fill: string | CanvasGradient = t.color
+  if (style.gradient.length > 1) {
+    const a = (style.angle * Math.PI) / 180
+    const r = (Math.abs(Math.cos(a)) * width + Math.abs(Math.sin(a)) * height) / 2
+    const g = ctx.createLinearGradient(cx - Math.cos(a) * r, cy - Math.sin(a) * r, cx + Math.cos(a) * r, cy + Math.sin(a) * r)
+    style.gradient.forEach((c, i) => g.addColorStop(i / (style.gradient.length - 1), c))
+    fill = g
+  }
+  layer((p) => {
+    ctx.fillStyle = p.color ?? fill
+    ctx.fillText(p.text, p.x, p.y)
   })
   ctx.restore()
 }
 
-/** Yazının kapladığı alan, 0-1 arası. */
+/** Yazının döndürülmeden önce kapladığı alan, 0-1 arası. */
 export function textBounds(ctx: Ctx, W: number, H: number, t: TextLayer): Rect {
   ctx.save()
   const { px, width, height } = layout(ctx, W, H, t)
@@ -95,7 +201,5 @@ export function textBounds(ctx: Ctx, W: number, H: number, t: TextLayer): Rect {
 
 /** Tuvale çizmeden önce yazı tiplerinin yüklenmiş olması gerekir. */
 export async function loadFonts(texts: Pick<TextLayer, 'font' | 'text'>[]) {
-  await Promise.all(
-    texts.map((t) => document.fonts.load(`${t.font === 'Archivo Variable' ? 600 : 400} 40px "${t.font}"`, t.text || 'a').catch(() => [])),
-  )
+  await Promise.all(texts.map((t) => document.fonts.load(fontCss(t.font, 40), `${t.text}${t.text.toLocaleUpperCase('tr')}` || 'a').catch(() => [])))
 }

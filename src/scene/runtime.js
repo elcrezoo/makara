@@ -1,4 +1,4 @@
-// Her sahnenin başına eklenir. Sayfanın saatini durdurur ve yalnızca __heimer.seek(t) ile ilerletir.
+// Her sahnenin başına eklenir. Sayfanın saatini durdurur ve yalnızca __makara.seek(t) ile ilerletir.
 (() => {
   const cfg = __CONFIG__
   const realRaf = window.requestAnimationFrame.bind(window)
@@ -42,23 +42,23 @@
   }
 
   const frames = []
-  const heimer = {
+  const makara = {
     ...cfg, vars: {}, interpolate, spring,
     /** Her karede çağrılır: ({ frame, time, progress }) */
     onFrame: (fn) => { frames.push(fn) },
   }
-  window.heimer = heimer
+  window.makara = makara
   // HyperFrames sahneleriyle ortak kullanım
   window.__timelines = window.__timelines || {}
-  window.__hyperframes = { getVariables: () => ({ ...heimer.vars }) }
+  window.__hyperframes = { getVariables: () => ({ ...makara.vars }) }
 
   let declared = []
   const fill = () => {
     try { declared = JSON.parse(document.documentElement.dataset.compositionVariables || '[]') } catch { declared = [] }
-    for (const v of declared) heimer.vars[v.id] = cfg.values[v.id] ?? v.default ?? ''
-    for (const [k, v] of Object.entries(heimer.vars)) document.documentElement.style.setProperty(`--${k}`, String(v))
+    for (const v of declared) makara.vars[v.id] = cfg.values[v.id] ?? v.default ?? ''
+    for (const [k, v] of Object.entries(makara.vars)) document.documentElement.style.setProperty(`--${k}`, String(v))
     for (const el of document.querySelectorAll('[data-var]')) {
-      const v = heimer.vars[el.dataset.var] ?? ''
+      const v = makara.vars[el.dataset.var] ?? ''
       if (el instanceof HTMLImageElement) {
         if (v) el.src = v
         else el.hidden = true
@@ -68,7 +68,7 @@
   // Değişkenler, sahnenin kendi betikleri çalışmadan hazır olmalı.
   const root = document.documentElement
   const early = () => {
-    try { for (const v of JSON.parse(root.dataset.compositionVariables || '[]')) heimer.vars[v.id] = cfg.values[v.id] ?? v.default ?? '' } catch { /* tanım bozuksa boş kalır */ }
+    try { for (const v of JSON.parse(root.dataset.compositionVariables || '[]')) makara.vars[v.id] = cfg.values[v.id] ?? v.default ?? '' } catch { /* tanım bozuksa boş kalır */ }
   }
   early()
   document.addEventListener('DOMContentLoaded', fill)
@@ -119,7 +119,7 @@
   }
 
   const loaded = new Promise((r) => (document.readyState === 'complete' ? r() : window.addEventListener('load', r)))
-  window.__heimer = {
+  window.__makara = {
     seek,
     async ready() {
       await loaded
@@ -138,7 +138,7 @@
       void seek(((realNow() - from) / 1000) % cfg.duration, false)
       realRaf(loop)
     }
-    window.__heimer.ready().then(() => seek(cfg.poster))
+    window.__makara.ready().then(() => seek(cfg.poster))
     window.addEventListener('message', (e) => {
       if (e.data === 'play' && from === null) {
         from = realNow()

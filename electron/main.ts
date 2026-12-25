@@ -8,14 +8,14 @@ import { startAgentServer } from './agentServer'
 import type { AgentInfo, ProjectInfo } from './bridge'
 import { closeScene, openScene, sceneFrame, sceneHtml } from './scenes'
 
-const NAME = 'Heimer Edit'
+const NAME = 'Makara'
 app.setName(NAME)
-if (process.env.HEIMER_HOME) {
-  app.setPath('userData', join(process.env.HEIMER_HOME, 'veri'))
-  app.setPath('documents', process.env.HEIMER_HOME)
+if (process.env.MAKARA_HOME) {
+  app.setPath('userData', join(process.env.MAKARA_HOME, 'veri'))
+  app.setPath('documents', process.env.MAKARA_HOME)
 }
 const DIST = join(__dirname, '../dist')
-const ORIGIN = 'app://heimer'
+const ORIGIN = 'app://makara'
 const hidden = process.argv.includes('--hidden')
 
 protocol.registerSchemesAsPrivileged([
@@ -75,7 +75,7 @@ function serve(req: Request): Promise<Response> | Response {
     const html = url.pathname === '/' ? sceneHtml(Number(url.host.slice(6))) : undefined
     return html === undefined ? new Response('', { status: 404 }) : new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } })
   }
-  if (url.host !== 'heimer') return new Response('', { status: 404 })
+  if (url.host !== 'makara') return new Response('', { status: 404 })
   const media = /^\/media\/([0-9a-f]+)$/.exec(url.pathname)
   if (media) {
     const path = files.get(media[1])
@@ -164,7 +164,7 @@ async function save(data: ArrayBuffer, name: string, path?: string) {
 // --- Yapay zekâ bağlantısı ------------------------------------------------------
 
 function agentInfo(): AgentInfo {
-  const script = app.isPackaged ? join(process.resourcesPath, 'agent', 'heimer.cjs') : join(__dirname, 'heimer.cjs')
+  const script = app.isPackaged ? join(process.resourcesPath, 'agent', 'makara.cjs') : join(__dirname, 'makara.cjs')
   return { command: process.execPath, args: [script, 'mcp'], env: { ELECTRON_RUN_AS_NODE: '1' } }
 }
 

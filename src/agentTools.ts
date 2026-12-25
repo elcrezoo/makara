@@ -35,9 +35,9 @@ export const TOOLS: Tool[] = [
 Kendi HTML'in kare kare çizilir; saat uygulamadan gelir, sonuç her seferinde aynıdır. Kurallar:
 - Boyutlarda vmin kullan ki her kare oranında çalışsın. Zemin verilmezse saydam kalır (overlay için).
 - CSS animasyonları ve Web Animations olduğu gibi çalışır.
-- Kareye bağlı hareket: heimer.onFrame(({frame, time, progress}) => {...}); yardımcılar heimer.interpolate(x, [a,b], [c,d], 'linear'|'in'|'out'|'inOut'), heimer.spring(saniye, {stiffness, damping}); heimer.fps, duration, width, height.
+- Kareye bağlı hareket: makara.onFrame(({frame, time, progress}) => {...}); yardımcılar makara.interpolate(x, [a,b], [c,d], 'linear'|'in'|'out'|'inOut'), makara.spring(saniye, {stiffness, damping}); makara.fps, duration, width, height.
 - data-start ve data-duration taşıyan öğeler yalnızca o aralıkta görünür. window.__timelines içine konan duraklatılmış GSAP çizelgeleri de yürütülür.
-- Değişken tanımı: <html data-composition-variables='[{"id":"baslik","type":"text|lines|number|color|image","label":"Başlık","default":"..."}]'>; içerikte data-var="baslik", CSS'te var(--baslik), betikte heimer.vars.baslik.
+- Değişken tanımı: <html data-composition-variables='[{"id":"baslik","type":"text|lines|number|color|image","label":"Başlık","default":"..."}]'>; içerikte data-var="baslik", CSS'te var(--baslik), betikte makara.vars.baslik.
 - Yazı tipleri: Archivo Variable, Archivo Black, Bebas Neue, DM Serif Display, Caveat.
 Ekledikten sonra preview_frames ile birkaç kareye bak.`,
     input: obj({ name: str('Sahnenin adı'), template: str('list_templates içindeki kimlik'), html: str('Kendi sahnen'), vars: free('Değişken değerleri; image türünde bir fotoğrafın media kimliği'), duration: num('Süre, saniye (en çok 60)'), to: str('main: sıradaki klip, overlay: görüntünün üstünde', { enum: ['main', 'overlay'] }), start: num('overlay için başlangıç, saniye') }),

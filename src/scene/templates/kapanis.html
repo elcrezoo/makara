@@ -16,5 +16,5 @@ p{margin:4.5vmin 0 0;font:500 5vmin/1.2 'Archivo Variable'}
 <body><img data-var="logo" alt=""><h1 data-var="marka"></h1><b data-var="cagri"></b><p data-var="adres"></p>
 <script>
 const e=[...document.body.querySelectorAll('img,h1,b,p')]
-heimer.onFrame(({time})=>e.forEach((x,i)=>{const s=heimer.spring(time-i*.18,{stiffness:130,damping:15});x.style.opacity=Math.min(1,s*1.5);x.style.transform=`translateY(${(1-s)*9}vmin) scale(${i===2?1+.03*Math.max(0,Math.sin((time-1.2)*4))*(time>1.2):1})`}))
+makara.onFrame(({time})=>e.forEach((x,i)=>{const s=makara.spring(time-i*.18,{stiffness:130,damping:15});x.style.opacity=Math.min(1,s*1.5);x.style.transform=`translateY(${(1-s)*9}vmin) scale(${i===2?1+.03*Math.max(0,Math.sin((time-1.2)*4))*(time>1.2):1})`}))
 </script></body></html>

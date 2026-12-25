@@ -10,7 +10,7 @@ export type Loaded = { doc: Doc; media: Record<string, Media>; missing: string[]
 
 export function mediaIds(doc: Doc): Set<string> {
   const v = doc.video
-  const ids = [doc.photo?.mediaId, ...(v ? [...v.clips, ...v.overlays, ...v.audio].map((x) => x.mediaId) : [])]
+  const ids = [doc.photo?.mediaId, ...(v ? [...v.clips, ...v.overlays, ...v.audio].map((x) => x.mediaId) : []), ...(v?.library ?? [])]
   // Sahnelerin değişkenlerinde geçen fotoğraflar da projenin parçasıdır.
   for (const s of Object.values(v?.scenes ?? {})) ids.push(...Object.values(s.vars).filter((x) => /^[a-z0-9]{6,8}$/.test(x)))
   return new Set(ids.filter((x): x is string => !!x && !v?.scenes[x]))
@@ -24,12 +24,12 @@ export function saveMedia(m: Media) {
   if (!window.desktop && m.file) void saveFile(m.id, { name: m.name, file: m.file })
 }
 
-export async function save(project: ProjectInfo | null, doc: Doc, media: Record<string, Media>) {
+export async function save(project: ProjectInfo | null, doc: Doc, media: Record<string, Media>, cover: string | null) {
   if (!window.desktop) return void saveDoc(doc)
   if (!project) return
   const files: ProjectFile['files'] = {}
   for (const id of mediaIds(doc)) if (media[id]?.path) files[id] = { name: media[id].name, path: media[id].path! }
-  await window.desktop.writeProject(project.dir, { surum: 1, doc, files } satisfies ProjectFile)
+  await window.desktop.writeProject(project.dir, { surum: 1, doc, files } satisfies ProjectFile, cover)
 }
 
 export const hasSaved = async () => {
@@ -64,6 +64,7 @@ export async function load(project: ProjectInfo | null): Promise<Loaded | null> 
     const here = (x: { mediaId: string }) => !!media[x.mediaId] || !!v.scenes[x.mediaId]
     v.clips = v.clips.filter(here)
     v.overlays = v.overlays.filter(here)
+    v.library = v.library.filter((id) => media[id])
     v.audio = v.audio.filter(here).map((a) => ({ ...a, out: Math.min(a.out, media[a.mediaId].duration) }))
   }
   return { doc, media, missing }

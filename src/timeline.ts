@@ -79,7 +79,7 @@ export function trimItem<T extends Overlay | AudioItem>(o: T, edge: 'in' | 'out'
 }
 
 /** Duyulan her şey: kliplerin ve katmanların kendi sesi ile ses kanalları. */
-export type Sound = { id: string; mediaId: string; start: number; end: number; in: number; out: number; speed: number; volume: number; fadeIn: number; fadeOut: number }
+export type Sound = { id: string; mediaId: string; start: number; end: number; in: number; out: number; speed: number; volume: number; voice: string; fadeIn: number; fadeOut: number }
 
 export function sounds(v: VideoDoc): Sound[] {
   const total = videoLength(v)
@@ -93,8 +93,8 @@ export function sounds(v: VideoDoc): Sound[] {
     ...v.audio.filter((a) => a.start < total).map((a) => ({ ...pick({ ...a, speed: 1 }), start: a.start, end: min(total, overlayEnd(a)), fadeIn: a.fadeIn, fadeOut: a.fadeOut })),
   ]
 }
-const pick = (c: { id: string; mediaId: string; in: number; out: number; speed: number; volume: number }) =>
-  ({ id: c.id, mediaId: c.mediaId, in: c.in, out: c.out, speed: c.speed, volume: c.volume })
+const pick = (c: { id: string; mediaId: string; in: number; out: number; speed: number; volume: number; voice: string }) =>
+  ({ id: c.id, mediaId: c.mediaId, in: c.in, out: c.out, speed: c.speed, volume: c.volume, voice: c.voice })
 
 /** Sesin `t` anındaki yüksekliği; başta ve sonda yumuşar. */
 export function gainAt(s: Sound, t: number) {
@@ -126,6 +126,18 @@ export function parseSubtitles(src: string): Cue[] {
     const m = /((?:\d+:)?\d+:\d+[.,]\d+)\s*-->\s*((?:\d+:)?\d+:\d+[.,]\d+)/.exec(lines[i])
     const text = lines.slice(i + 1).join('\n').replace(/<[^>]+>/g, '').trim()
     if (m && text) out.push({ start: time(m[1]), end: time(m[2]), text })
+  }
+  return out
+}
+
+/** Kliplerin bittiği anları en yakın vuruşa çeker. Klipler yalnızca kısalır, kaynağın dışına çıkmaz. */
+export function fitToBeats(clips: Clip[], beats: number[]): Clip[] {
+  const out: Clip[] = []
+  for (const c of clips) {
+    out.push(c)
+    const p = place(out).at(-1)!
+    const beat = beats.findLast((b) => b <= p.end + 0.01 && b >= p.start + p.lead + 0.35)
+    if (beat !== undefined) out[out.length - 1] = { ...c, out: c.out - (p.end - beat) * c.speed }
   }
   return out
 }

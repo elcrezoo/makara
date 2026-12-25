@@ -1,5 +1,5 @@
 import type { PhotoDoc } from '../model'
-import { drawTexts } from './compose'
+import { drawTexts, withEffects } from './compose'
 import { croppedSize } from './geometry'
 import type { Media } from './media'
 import { renderer } from './renderer'
@@ -32,7 +32,7 @@ export async function exportPhoto(p: PhotoDoc, m: Media, format: PhotoFormat, qu
     const s = max / Math.max(src.width, src.height)
     src = await createImageBitmap(src, { resizeWidth: Math.floor(src.width * s), resizeHeight: Math.floor(src.height * s), resizeQuality: 'high' })
   }
-  ctx.drawImage(r.render(src, m.width, m.height, W, H, p.geometry, p.look), 0, 0)
+  ctx.drawImage(withEffects(r.render(src, m.width, m.height, W, H, p.geometry, p.look), p.effects), 0, 0)
   drawTexts(ctx, p.texts)
   const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, `image/${format}`, quality / 100))
   if (!blob) throw new Error('Fotoğraf kaydedilemedi. Daha küçük bir boyut seçip yeniden dene.')

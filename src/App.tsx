@@ -51,7 +51,7 @@ export function App() {
     >
       <header>
         {project && <button className="btn icon" onClick={() => void closeProject()} aria-label="Projeler" title="Projeler"><FolderOpen /></button>}
-        <h1>{project?.name ?? 'Heimer Edit'}</h1>
+        <h1>{project?.name ?? 'Makara'}</h1>
         {started && (
           <>
             <Choice label="Bölüm" hideLabel value={doc.mode} onChange={setMode} options={[{ value: 'photo', label: 'Fotoğraf' }, { value: 'video', label: 'Video' }]} />

@@ -3,6 +3,7 @@ import { gainAt, localTime, overlayEnd, place, sounds, videoLength, type Sound }
 import { drawFrame } from './compose'
 import type { Media } from './media'
 import { renderer } from './renderer'
+import { voice } from './voices'
 
 type Host = {
   doc: () => VideoDoc | null
@@ -13,13 +14,35 @@ type Host = {
 
 type Playing = Sound & { visual: boolean }
 const PRELOAD = 1.5
+type Route = { voice: string; gain: GainNode; source: MediaElementAudioSourceNode; chain: AudioNode[] }
+type Slot = { el: HTMLMediaElement; url: string; route?: Route }
+
+let audio: AudioContext | null = null
+/** Ses yükseltme veya ses efekti gerektiğinde öğenin sesi ses düğümlerinden geçirilir. */
+function route(slot: Slot, id: string): Route {
+  audio ??= new AudioContext()
+  if (audio.state === 'suspended') void audio.resume()
+  const r = (slot.route ??= { voice: '', gain: audio.createGain(), source: audio.createMediaElementSource(slot.el), chain: [] })
+  if (r.voice === id) return r
+  r.source.disconnect()
+  for (const n of r.chain) n.disconnect()
+  const fx = voice(audio, id)
+  r.voice = id
+  r.chain = fx ? [fx.input, fx.output] : []
+  if (fx) {
+    r.source.connect(fx.input)
+    fx.output.connect(r.gain)
+  } else r.source.connect(r.gain)
+  r.gain.connect(audio.destination)
+  return r
+}
 
 /**
  * Zaman çizgisini canlı oynatır. Her klip, katman ve sesin kendi öğesi vardır; sıradakiler önceden
  * başa sarılır ki kesmelerde takılma olmasın. Oynarken saat, öndeki videodan okunur.
  */
 export class Player {
-  private els = new Map<string, { el: HTMLMediaElement; url: string }>()
+  private els = new Map<string, Slot>()
   private t = 0
   private playing = false
   private last = 0
@@ -37,7 +60,8 @@ export class Player {
   }
 
   private drop(id: string) {
-    const el = this.els.get(id)!.el
+    const { el, route: r } = this.els.get(id)!
+    for (const n of r ? [r.source, r.gain, ...r.chain] : []) n.disconnect()
     el.pause()
     el.removeAttribute('src')
     el.load()
@@ -137,7 +161,12 @@ export class Player {
       if (!el) continue
       const want = Math.min(localTime(s, s.start, this.t), Math.max(0, (el.duration || Infinity) - 0.03))
       const off = Math.abs(el.currentTime - want)
-      el.volume = Math.min(1, Math.max(0, gainAt(s, this.t)))
+      const slot = this.els.get(s.id)!
+      const gain = Math.max(0, gainAt(s, this.t))
+      if (slot.route || s.volume > 1 || s.voice !== 'none') {
+        route(slot, s.voice).gain.gain.value = gain
+        el.volume = 1
+      } else el.volume = Math.min(1, gain)
       if (this.playing && inside) {
         if (el.paused) {
           if (off > 0.06 && !el.seeking) el.currentTime = want

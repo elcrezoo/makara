@@ -58,7 +58,7 @@ export async function openScene(html: string, width: number, height: number): Pr
     const url = `app://scene-${id}/`
     await win.loadURL(url)
     win.webContents.on('will-navigate', (e) => e.preventDefault())
-    await win.webContents.executeJavaScript('__heimer.ready()')
+    await win.webContents.executeJavaScript('__makara.ready()')
     await grab(s)
     return id
   } catch (e) {
@@ -70,7 +70,7 @@ export async function openScene(html: string, width: number, height: number): Pr
 export async function sceneFrame(id: number, t: number): Promise<Uint8Array> {
   const s = open.get(id)
   if (!s) throw new Error('Sahne kapalı.')
-  await s.win.webContents.executeJavaScript(`__heimer.seek(${Number(t)})`)
+  await s.win.webContents.executeJavaScript(`__makara.seek(${Number(t)})`)
   return (await grab(s)).toBitmap()
 }
 

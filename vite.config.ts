@@ -11,8 +11,8 @@ export default defineConfig({
       injectRegister: null,
       workbox: { globPatterns: ['**/*.{js,css,html,woff2,svg,png}'], maximumFileSizeToCacheInBytes: 6_000_000 },
       manifest: {
-        name: 'Heimer Edit',
-        short_name: 'Heimer Edit',
+        name: 'Makara',
+        short_name: 'Makara',
         description: 'Video ve fotoğraf düzenleme',
         lang: 'tr',
         display: 'standalone',

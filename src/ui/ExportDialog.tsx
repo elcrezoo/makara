@@ -56,7 +56,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         ? await exportPhoto(photo, media[photo.mediaId], format, quality, long || null)
         : await exportVideo(video!, media, { short, fps, signal: ac.signal, onProgress: setProgress })
       const ext = photo ? { jpeg: 'jpg', png: 'png', webp: 'webp' }[format] : 'mp4'
-      const r = { blob, name: `heimer-edit-${stamp()}.${ext}`, url: URL.createObjectURL(blob) }
+      const r = { blob, name: `makara-${stamp()}.${ext}`, url: URL.createObjectURL(blob) }
       setResult(r)
       await save(r)
     } catch (e) {

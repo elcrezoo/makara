@@ -25,7 +25,21 @@ export type Rect = { x: number; y: number; w: number; h: number }
 /** Kaynağın nasıl kırpıldığı ve döndürüldüğü. `crop`, döndürülmüş görüntüde 0-1 arasıdır. */
 export type Geometry = { crop: Rect; quarter: 0 | 1 | 2 | 3; flipH: boolean; flipV: boolean; straighten: number }
 
-export type TextStyle = 'plain' | 'shadow' | 'box' | 'outline'
+export type Ease = 'linear' | 'smooth' | 'in' | 'out'
+/** Anahtar kare: öğenin başından `t` saniye sonra alanların aldığı değerler. */
+export type Key = { t: number; ease: Ease; v: Record<string, number> }
+
+export type TextStyle = {
+  /** Boşsa düz renk; doluysa yukarıdan aşağıya (açıya göre) renk geçişi. */
+  gradient: string[]
+  angle: number
+  strokes: { color: string; width: number }[]
+  shadow: { color: string; blur: number; x: number; y: number } | null
+  glow: { color: string; size: number } | null
+  box: { color: string; opacity: number; round: number; pad: number } | null
+  /** Kabartma derinliği. */
+  depth: { color: string; size: number } | null
+}
 
 export type TextLayer = {
   id: string
@@ -35,26 +49,39 @@ export type TextLayer = {
   size: number
   color: string
   style: TextStyle
+  align: 'left' | 'center' | 'right'
+  /** Harf arası, harf boyuna oranla. */
+  spacing: number
+  lineHeight: number
+  upper: boolean
   x: number
   y: number
+  rotation: number
+  opacity: number
   /** Videoda görünme aralığı, saniye. Fotoğrafta kullanılmaz. */
   start: number
   end: number
-  enter: TextAnim
-  exit: Anim
+  enter: string
+  exit: string
+  loop: string
+  /** Söylenen kelimenin rengi; boşsa vurgu yok. */
+  highlight: string
+  /** Kelimelerin söylenme anları, başlangıca göre saniye. */
+  words: { t: number; d: number }[]
+  keys: Key[]
 }
 
-export type Anim = 'none' | 'fade' | 'rise' | 'pop' | 'slide'
-/** Yazılar ayrıca harf harf veya kelime kelime gelebilir. */
-export type TextAnim = Anim | 'type' | 'words'
+export type Effect = { id: string; amount: number }
+export type Chroma = { on: boolean; color: string; similarity: number; smooth: number }
+export type Mask = { kind: 'none' | 'circle' | 'rect' | 'split' | 'band' | 'heart' | 'star'; size: number; feather: number; round: number; rotation: number; invert: boolean }
+export type Blend = 'normal' | 'screen' | 'multiply' | 'overlay' | 'lighten' | 'darken' | 'add' | 'difference'
 
-export type PhotoDoc = { mediaId: string; look: Look; geometry: Geometry; texts: TextLayer[] }
+export type PhotoDoc = { mediaId: string; look: Look; geometry: Geometry; effects: Effect[]; texts: TextLayer[] }
 
 export type Fit = 'blur' | 'contain' | 'cover'
 
-export type TransitionKind = 'none' | 'dissolve' | 'black' | 'white' | 'slide' | 'push' | 'wipe' | 'zoom'
 /** Klibe bir önceki klipten nasıl geçildiği. Süre boyunca iki klip üst üste oynar. */
-export type Transition = { kind: TransitionKind; duration: number }
+export type Transition = { kind: string; duration: number }
 
 export type Motion = 'none' | 'in' | 'out' | 'left' | 'right'
 
@@ -68,9 +95,15 @@ type Visual = {
   out: number
   speed: number
   volume: number
+  /** Ses efekti. */
+  voice: string
   look: Look
   quarter: 0 | 1 | 2 | 3
   flipH: boolean
+  effects: Effect[]
+  chroma: Chroma
+  mask: Mask
+  keys: Key[]
 }
 
 export type Clip = Visual & {
@@ -91,8 +124,9 @@ export type Overlay = Visual & {
   scale: number
   rotation: number
   opacity: number
-  enter: Anim
-  exit: Anim
+  blend: Blend
+  enter: string
+  exit: string
 }
 
 export type AudioItem = {
@@ -102,8 +136,11 @@ export type AudioItem = {
   in: number
   out: number
   volume: number
+  voice: string
   fadeIn: number
   fadeOut: number
+  /** Ritim vuruşları, kaynaktaki saniyeler. */
+  beats: number[]
 }
 
 /** HTML ile yazılmış hareketli sahne. Kliplerde ve katmanlarda `mediaId` olarak kendi kimliğiyle geçer. */
@@ -111,7 +148,7 @@ export type Scene = { id: string; name: string; html: string; vars: Record<strin
 
 export type Aspect = '9:16' | '4:5' | '1:1' | '16:9'
 
-export type VideoDoc = { aspect: Aspect; clips: Clip[]; overlays: Overlay[]; texts: TextLayer[]; audio: AudioItem[]; scenes: Record<string, Scene> }
+export type VideoDoc = { aspect: Aspect; clips: Clip[]; overlays: Overlay[]; texts: TextLayer[]; audio: AudioItem[]; scenes: Record<string, Scene>; library: string[] }
 
 export type Doc = { mode: 'photo' | 'video'; photo: PhotoDoc | null; video: VideoDoc | null }
 
@@ -132,13 +169,21 @@ export const newGeometry = (): Geometry => ({
   crop: { x: 0, y: 0, w: 1, h: 1 }, quarter: 0, flipH: false, flipV: false, straighten: 0,
 })
 
+export const PLAIN_STYLE: TextStyle = { gradient: [], angle: 90, strokes: [], shadow: null, glow: null, box: null, depth: null }
+const SOFT_SHADOW = { color: '#000000', blur: 0.22, x: 0, y: 0.04 }
+
 export const newText = (start = 0, end = 3): TextLayer => ({
-  id: uid(), text: 'Yazın', font: 'Archivo Black', size: 0.09, color: '#ffffff', style: 'shadow',
-  x: 0.5, y: 0.5, start, end, enter: 'none', exit: 'none',
+  id: uid(), text: 'Yazın', font: 'Archivo Black', size: 0.09, color: '#ffffff', style: { ...PLAIN_STYLE, shadow: SOFT_SHADOW },
+  align: 'center', spacing: 0, lineHeight: 1.15, upper: false, x: 0.5, y: 0.5, rotation: 0, opacity: 1, start, end,
+  enter: 'none', exit: 'none', loop: 'none', highlight: '', words: [], keys: [],
 })
 
+const NO_CHROMA: Chroma = { on: false, color: '#00d040', similarity: 0.35, smooth: 0.2 }
+const NO_MASK: Mask = { kind: 'none', size: 0.9, feather: 0, round: 0.2, rotation: 0, invert: false }
+
 const visual = (mediaId: string, kind: 'video' | 'image', duration: number): Visual => ({
-  id: uid(), mediaId, kind, in: 0, out: duration, speed: 1, volume: 1, look: newLook(), quarter: 0, flipH: false,
+  id: uid(), mediaId, kind, in: 0, out: duration, speed: 1, volume: 1, voice: 'none', look: newLook(), quarter: 0, flipH: false,
+  effects: [], chroma: { ...NO_CHROMA }, mask: { ...NO_MASK }, keys: [],
 })
 
 export const newClip = (mediaId: string, kind: 'video' | 'image', duration: number): Clip => ({
@@ -146,27 +191,37 @@ export const newClip = (mediaId: string, kind: 'video' | 'image', duration: numb
 })
 
 export const newOverlay = (mediaId: string, kind: 'video' | 'image', duration: number, start: number, scale = 0.5): Overlay => ({
-  ...visual(mediaId, kind, duration), start, x: 0.5, y: 0.5, scale, rotation: 0, opacity: 1, enter: 'none', exit: 'none',
+  ...visual(mediaId, kind, duration), start, x: 0.5, y: 0.5, scale, rotation: 0, opacity: 1, blend: 'normal', enter: 'none', exit: 'none',
 })
 
 export const newAudio = (mediaId: string, start: number, duration: number, volume = 0.6): AudioItem => ({
-  id: uid(), mediaId, start, in: 0, out: duration, volume, fadeIn: 0, fadeOut: 1.5,
+  id: uid(), mediaId, start, in: 0, out: duration, volume, voice: 'none', fadeIn: 0, fadeOut: 1.5, beats: [],
 })
 
-export const newVideo = (aspect: Aspect): VideoDoc => ({ aspect, clips: [], overlays: [], texts: [], audio: [], scenes: {} })
+export const newVideo = (aspect: Aspect): VideoDoc => ({ aspect, clips: [], overlays: [], texts: [], audio: [], scenes: {}, library: [] })
 
 /** Eski sürümle kaydedilmiş çalışmaları bugünkü yapıya getirir. */
 export function upgradeDoc(d: Doc): Doc {
-  const text = (t: TextLayer): TextLayer => ({ ...t, enter: t.enter ?? 'none', exit: t.exit ?? 'none' })
+  const text = (t: TextLayer): TextLayer => {
+    const old = t.style as unknown
+    const style: TextStyle = typeof old !== 'string' ? { ...PLAIN_STYLE, ...t.style } : {
+      ...PLAIN_STYLE,
+      shadow: old === 'shadow' ? SOFT_SHADOW : null,
+      strokes: old === 'outline' ? [{ color: '#000000', width: 0.08 }] : [],
+      box: old === 'box' ? { color: parseInt(t.color.slice(1), 16) > 0x808080 ? '#000000' : '#ffffff', opacity: 0.8, round: 0, pad: 0.28 } : null,
+    }
+    return { ...newText(), ...t, style }
+  }
   const v = d.video as (VideoDoc & { music?: { mediaId: string; volume: number; offset: number; fadeOut: boolean } | null }) | null
-  if (d.photo) d.photo.texts = d.photo.texts.map(text)
+  if (d.photo) Object.assign(d.photo, { texts: d.photo.texts.map(text), effects: d.photo.effects ?? [] })
   if (v) {
     const { music, ...rest } = v
     const audio = v.audio ?? (music
       ? [{ ...newAudio(music.mediaId, 0, music.offset + 3600, music.volume), in: music.offset, fadeOut: music.fadeOut ? 1.5 : 0 }] : [])
     d.video = {
-      ...newVideo(v.aspect), ...rest, audio, texts: v.texts.map(text),
+      ...newVideo(v.aspect), ...rest, audio: audio.map((a) => ({ ...newAudio(a.mediaId, a.start, a.out), ...a })), texts: v.texts.map(text),
       clips: v.clips.map((c) => ({ ...newClip(c.mediaId, c.kind, c.out), ...c })),
+      overlays: (v.overlays ?? []).map((o) => ({ ...newOverlay(o.mediaId, o.kind, o.out, o.start), ...o })),
     }
   }
   return d

@@ -1,9 +1,9 @@
 type SaveHook = (blob: Blob, name: string) => Promise<void>
 
-/** Dosyayı kaydeder. Kullanıcı vazgeçtiyse false döner. Başka bir kabuk `heimerSave` ile devralabilir. */
+/** Dosyayı kaydeder. Kullanıcı vazgeçtiyse false döner. Başka bir kabuk `makaraSave` ile devralabilir. */
 export async function saveBlob(blob: Blob, name: string): Promise<boolean> {
   if (window.desktop) return !!(await window.desktop.save(await blob.arrayBuffer(), name))
-  const hook = (globalThis as { heimerSave?: SaveHook }).heimerSave
+  const hook = (globalThis as { makaraSave?: SaveHook }).makaraSave
   if (hook) {
     await hook(blob, name)
     return true
