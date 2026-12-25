@@ -12,6 +12,9 @@ import { Logo } from './Logo'
 const useUpdate = create<{ update: UpdateState | null }>(() => ({ update: null }))
 window.desktop?.onUpdate((update) => {
   if (update.state === 'ready' && useUpdate.getState().update?.state !== 'ready') notify(`Makara ${update.version} hazır`, 'Yeni sürüm indi. Uygulamayı kapatınca kurulur, istersen yukarıdaki düğmeyle hemen geçebilirsin.')
+  // Hazır sürüm varken yapılan sessiz denetim, üstteki düğmeyi kaldırmasın.
+  const ready = useUpdate.getState().update
+  if (ready?.state === 'ready' && (update.state === 'checking' || update.state === 'error' || update.state === 'none')) return
   useUpdate.setState({ update })
 })
 

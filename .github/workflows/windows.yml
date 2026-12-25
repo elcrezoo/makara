@@ -36,6 +36,13 @@ jobs:
         run: MAKARA_EXE="$(cygpath -w "$PWD/release/win-unpacked/Makara.exe")" npm run test:desktop
       - name: Güncellemeyi dene
         run: node tests/e2e/guncelleme.mjs
+      - name: Yayındaki sürümden yenisine geçmeyi dene
+        run: |
+          mkdir -p onceki
+          gh release download --pattern 'Makara-Kurulum-*.exe' --dir onceki
+          node tests/e2e/gecis.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

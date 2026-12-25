@@ -6,6 +6,8 @@ import type { UpdateState } from './bridge'
 let tell: (u: UpdateState) => void = () => {}
 const enabled = () => app.isPackaged && !process.windowsStore && !process.env.MAKARA_HOME
 
+const EVERY = 15 * 60_000
+
 export function startUpdates(fn: (u: UpdateState) => void) {
   tell = fn
   if (!enabled()) return
@@ -17,9 +19,15 @@ export function startUpdates(fn: (u: UpdateState) => void) {
   autoUpdater.on('download-progress', (p) => tell({ state: 'downloading', progress: p.percent }))
   autoUpdater.on('update-downloaded', (i) => tell({ state: 'ready', version: i.version }))
   autoUpdater.on('error', () => tell({ state: 'error' }))
-  const check = () => void autoUpdater.checkForUpdates().catch(() => {})
-  setTimeout(check, 8000)
-  setInterval(check, 4 * 3600_000)
+  // İnen sürüm hazırken yeniden bakmak onu baştan indirmez; daha yenisi çıktıysa o iner.
+  let last = Date.now()
+  const check = () => {
+    last = Date.now()
+    void autoUpdater.checkForUpdates().catch(() => {})
+  }
+  setTimeout(check, 4000)
+  setInterval(check, EVERY)
+  app.on('browser-window-focus', () => { if (Date.now() - last > 3 * 60_000) check() })
 }
 
 export async function checkUpdate() {

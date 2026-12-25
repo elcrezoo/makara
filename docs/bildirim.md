@@ -2,7 +2,7 @@
 
 ## Otomatik güncelleme
 
-`main` dalına giden her kod değişikliği yeni sürüm olur. Kurulu uygulamalar açılışta ve dört saatte bir yeni sürüme bakar, arka planda indirir, bildirim gösterir ve uygulama kapanınca kurar. Repo herkese açık olmalı; gizliyken uygulamalar sürümleri göremez. Microsoft Store sürümünü Store günceller.
+`main` dalına giden her kod değişikliği yeni sürüm olur. Kurulu uygulamalar açılışta, 15 dakikada bir ve pencereye dönülünce yeni sürüme bakar, arka planda indirir, bildirim gösterir ve uygulama kapanınca kurar. Repo herkese açık olmalı; gizliyken uygulamalar sürümleri göremez. Microsoft Store sürümünü Store günceller.
 
 ## Kullanıcılara bildirim gönderme
 
