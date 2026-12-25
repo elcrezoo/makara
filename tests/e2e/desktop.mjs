@@ -2,18 +2,20 @@
 // Dış araç istemez: kullandığı dosyaları kendisi üretir. MAKARA_EXE verilirse paketlenmiş uygulamayı dener.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { _electron } from 'playwright-core'
+import { rtmpServer } from './rtmp-sunucu.mjs'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const out = join(root, 'tests/e2e/out/masaustu')
 rmSync(out, { recursive: true, force: true })
 mkdirSync(out, { recursive: true })
 const exe = process.env.MAKARA_EXE ?? createRequire(import.meta.url)('electron')
-const flags = process.platform === 'linux' ? ['--no-sandbox', '--enable-unsafe-swiftshader'] : []
+// Sahte kamera ve mikrofon: test bilgisayarında aygıt olmayabilir.
+const flags = ['--use-fake-device-for-media-stream', ...(process.platform === 'linux' ? ['--no-sandbox', '--enable-unsafe-swiftshader'] : [])]
 const args = process.env.MAKARA_EXE ? flags : [root, ...flags]
 const cli = process.env.MAKARA_EXE ? join(dirname(exe), 'resources/agent/makara.cjs') : join(root, 'dist-electron/makara.cjs')
 const env = { ...process.env, MAKARA_HOME: out, MAKARA_APP: exe, MAKARA_APP_ARGS: args.join(' ') }
@@ -190,6 +192,107 @@ const steps = {
     await page.waitForTimeout(1500)
     await page.screenshot({ path: join(out, 'ekran-4.png') })
   },
+  async 'aynı anda kayıt ve yayın, kopunca yeniden bağlanma'() {
+    const server = await rtmpServer(out)
+    const until = async (what, ok, ms = 20000) => {
+      for (const t = Date.now(); !(await ok());) {
+        assert.ok(Date.now() - t < ms, `beklenen olmadı: ${what}`)
+        await page.waitForTimeout(100)
+      }
+    }
+    const b = (name) => page.getByRole('button', { name, exact: true })
+    const px = (x, y) => page.locator('.stage canvas').evaluate((c, [x, y]) => [...c.getContext('2d').getImageData(c.width * x, c.height * y, 1, 1).data].slice(0, 3), [x, y])
+    const folder = join(out, 'kayitlar')
+    await page.evaluate((folder) => localStorage.setItem('tercihler', JSON.stringify({ ...JSON.parse(localStorage.getItem('tercihler') ?? '{}'), folder })), folder)
+    await page.reload()
+    await page.getByRole('group', { name: 'Bölüm' }).getByRole('button', { name: 'Yayın' }).click()
+    await b('720p').click()
+    // Kamera, zemin ve yazı.
+    await b('Kamera').click()
+    await page.getByRole('dialog').locator('li button').first().click()
+    await until('kamera görüntüsü', async () => Math.max(...(await px(0.5, 0.5))) > 20)
+    await b('Yazı').click()
+    await page.getByLabel('Metin').fill('CANLI')
+    await page.screenshot({ path: join(out, 'yayin-1.png') })
+    // Ekran: test bilgisayarında ekran yakalama olmayabilir, listenin açılması yeter.
+    await b('Ekran').click()
+    await page.getByText('Aranıyor').waitFor({ state: 'detached' })
+    const screens = page.getByRole('dialog').locator('li button')
+    if (await screens.count()) {
+      await screens.first().click()
+      await page.waitForTimeout(2500)
+      const bad = await page.getByText('Ekran alınamadı').count()
+      console.log(`      ekran yakalama: ${bad ? 'açılamadı' : `çalışıyor, ortadaki renk ${await px(0.5, 0.3)}`}`)
+      await page.screenshot({ path: join(out, 'yayin-ekran.png') })
+      await b('Kaynağı sil').click()
+    } else {
+      console.log('      ekran yakalama: bu bilgisayarda ekran yok')
+      await page.getByRole('button', { name: 'Vazgeç' }).click()
+    }
+    console.log(`      bilgisayar sesi: ${(await page.getByText('Bilgisayar sesi alınamadı').count()) ? 'alınamadı' : 'hata yok'}`)
+
+    const setTarget = async (key) => {
+      if (!(await page.getByLabel('Yayın anahtarı').count())) await page.getByRole('button', { name: /^Başka sunucu/ }).click()
+      await page.getByLabel('Sunucu adresi').fill(server.url)
+      await page.getByLabel('Yayın anahtarı').fill(key)
+      await b('Anahtarı kaydet').click()
+      await page.getByRole('button', { name: /^Başka sunucu.*Anahtar kayıtlı/ }).waitFor()
+    }
+    await setTarget('yanlis')
+    await b('Yayını başlat').click()
+    await page.getByText('Yayın anahtarı kabul edilmedi').waitFor({ timeout: 30000 })
+    await b('Yayını başlat').waitFor()
+    await setTarget('gizli-anahtar')
+    assert.ok(!readFileSync(join(out, 'veri/yayin.json'), 'utf8').includes('gizli-anahtar'), 'anahtar diske açık yazılmamalı')
+
+    await b('Yayını başlat').click()
+    await until('yayın başlar', () => server.sessions[0]?.video.length > 10)
+    await b('Kaydı başlat').click()
+    await page.getByRole('button', { name: /^Kaydı bitir/ }).waitFor()
+    await page.waitForTimeout(2500)
+    // Sahne değişince görüntü değişir, yayın sürer.
+    await b('Sahne ekle').click()
+    await page.getByRole('button', { name: /^Mola/ }).click()
+    await page.waitForTimeout(800)
+    assert.deepEqual(await px(0.02, 0.02), [42, 22, 54], 'mola sahnesinin zemini')
+    await page.screenshot({ path: join(out, 'yayin-2.png') })
+    const s = server.sessions[0]
+    assert.equal(s.key, 'gizli-anahtar')
+    assert.equal(s.app, 'app')
+    assert.deepEqual([s.header.video, s.header.audio, s.firstKey], [true, true, true])
+    assert.deepEqual([s.meta.width, s.meta.height], [1280, 720])
+    assert.ok(s.audio.length > 40, `ses gitmeli: ${s.audio.length}`)
+    s.cut()
+    await until('koparsa yeniden bağlanır', () => server.sessions[1]?.video.length > 10)
+    // Başka bölüme geçince yayın sürer.
+    await page.getByRole('group', { name: 'Bölüm' }).getByRole('button', { name: 'Düzenle' }).click()
+    const n = server.sessions[1].video.length
+    await until('arkada da sürer', () => server.sessions[1].video.length > n + 20)
+    await page.getByRole('group', { name: 'Bölüm' }).getByRole('button', { name: 'Kayıt' }).click()
+    await b('Kaydı duraklat').click()
+    await page.waitForTimeout(1500)
+    await b('Kaydı sürdür').click()
+    await page.waitForTimeout(2500)
+    const shown = await page.locator('.go time').first().textContent()
+    await page.getByRole('button', { name: /^Kaydı bitir/ }).click()
+    await b('Videoda düzenle').waitFor()
+    await page.getByRole('button', { name: /^Yayını bitir/ }).click()
+    await b('Evet, bitir').click()
+    await until('sunucuya bitti denir', () => server.sessions[1].ended)
+    await b('Yayını başlat').waitFor()
+    server.close()
+    await page.screenshot({ path: join(out, 'kayit.png') })
+    const file = readdirSync(folder).filter((f) => f.endsWith('.mp4'))
+    assert.equal(file.length, 1)
+    assert.ok(statSync(join(folder, file[0])).size > 50_000)
+    const before = (await ai.call('list_projects')).length
+    await b('Videoda düzenle').click()
+    await page.locator('.item.clip').first().waitFor()
+    assert.ok(before > 0)
+    const clip = (await ai.call('get_project')).clips.at(-1)
+    const [m, sec] = shown.split(':').slice(1).map(Number)
+    assert.ok(Math.abs(clip.out - clip.in - (m * 60 + sec)) < 1.6, `kaydın süresi ${JSON.stringify(clip)} beklenen ${shown}`)
+  },
   async 'duyuru Windows bildirimi olur ve zilde görünür'() {
     await app.evaluate(({ BrowserWindow, Notification }) => {
       globalThis.gelen = []
@@ -214,7 +317,7 @@ const steps = {
     assert.equal(saved.doc.video.clips.length, before.clips.length)
     // Uygulama kapalı: köprü onu gizli olarak açmalı.
     const list = await ai.call('list_projects')
-    assert.deepEqual(list.map((p) => p.name), [before.project])
+    assert.ok(list.some((p) => p.name === before.project))
     const after = await ai.call('open_project', { name: before.project })
     assert.deepEqual(after.clips.map((c) => c.id), before.clips.map((c) => c.id))
     assert.equal(after.duration, before.duration)

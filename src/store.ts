@@ -180,7 +180,7 @@ export async function closeProject() {
   set({ ...FRESH, project: null })
 }
 
-const needProject = async (name: string) => {
+export const needProject = async (name: string) => {
   if (window.desktop && !get().project) await startProject(name)
 }
 

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, Notification, protocol, session, shell } from 'electron'
+import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeTheme, Notification, protocol, session, shell } from 'electron'
 import { randomBytes } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
@@ -7,6 +7,8 @@ import { Readable } from 'node:stream'
 import { startUpdates, checkUpdate, installUpdate } from './updates'
 import { startAgentServer } from './agentServer'
 import type { AgentInfo, ProjectInfo } from './bridge'
+import { captureList, guardClose, livePacket, liveSave, liveStart, liveStop, liveTargets, recClose, recOpen, recWrite } from './live'
+import type { Packet, StreamInfo } from './rtmp'
 import { closeScene, openScene, sceneFrame, sceneHtml } from './scenes'
 
 const NAME = 'Makara'
@@ -279,6 +281,9 @@ function notify(title: string, body: string, link?: string) {
   n.show()
 }
 
+/** Süren iş: "Yayın", "Kayıt" veya boş. Arayüz bildirir. */
+let busy = ''
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 900, minHeight: 600, show: false, backgroundColor: '#0b0c0e', title: NAME, autoHideMenuBar: true,
@@ -286,6 +291,10 @@ function createWindow() {
     webPreferences: { preload: join(__dirname, 'preload.cjs'), backgroundThrottling: false, sandbox: true, contextIsolation: true, spellcheck: false },
   })
   win.once('ready-to-show', () => showWhenReady && show())
+  guardClose(win, () => busy)
+  // Yayın sürerken sayfa yenilenir ya da çökerse sunucudaki yayın açık kalmasın.
+  win.webContents.on('did-start-navigation', (d) => { if (d.isMainFrame && !d.isSameDocument) { busy = ''; liveStop() } })
+  win.webContents.on('render-process-gone', () => { busy = ''; liveStop() })
   win.on('closed', () => { win = null })
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://')) void shell.openExternal(url)
@@ -302,7 +311,11 @@ else {
   void app.whenReady().then(async () => {
     Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.getApplicationMenu() : null)
     protocol.handle('app', serve)
-    session.defaultSession.setPermissionRequestHandler((_w, permission, done) => done(permission === 'clipboard-sanitized-write' || permission === 'media'))
+    session.defaultSession.setPermissionRequestHandler((_w, permission, done) => done(permission === 'clipboard-sanitized-write' || permission === 'media' || permission === 'display-capture'))
+    // Bilgisayar sesi için: seçim penceresi açmadan ana ekranla birlikte sistem sesini verir.
+    session.defaultSession.setDisplayMediaRequestHandler((_r, done) => {
+      void desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }).then(([video]) => done(video ? { video, audio: 'loopback' } : {}), () => done({}))
+    })
 
     const handlers: Record<string, (...a: never[]) => unknown> = {
       register, listProjects, createProject, writeProject, save, saveTo, notify, agentInfo, addFile, renameProject, checkUpdate, installUpdate,
@@ -327,6 +340,9 @@ else {
         await mkdir(join(app.getPath('userData'), 'sahneler'), { recursive: true })
         await writeFile(cacheFile(k), new Uint8Array(d))
       },
+      captureList, liveTargets, liveSave, liveStop, recOpen, recWrite, recClose,
+      liveStart: (ids: string[], info: StreamInfo) => liveStart(ids, info, (id, s) => win?.webContents.send('live', id, s)),
+      setBusy: (what: string) => { busy = String(what) },
       sceneOpen: openScene, sceneFrame, sceneClose: closeScene,
     }
     for (const [name, fn] of Object.entries(handlers)) {
@@ -336,6 +352,7 @@ else {
         return (fn as (...x: unknown[]) => unknown)(...a)
       })
     }
+    ipcMain.on('live:packet', (e, p: Packet) => { if (e.sender === win?.webContents && e.senderFrame === win.webContents.mainFrame) livePacket(p) })
     ipcMain.on('agent:ready', () => agentReady())
     ipcMain.on('agent:result', (_e, id: number, r) => pending.get(id)?.(r))
     createWindow()

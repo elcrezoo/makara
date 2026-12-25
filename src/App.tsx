@@ -13,6 +13,9 @@ import { Logo } from './ui/Logo'
 import { NoticeButton } from './ui/NoticeButton'
 import { PhotoStage } from './ui/PhotoStage'
 import { SettingsDialog, UpdateButton } from './ui/SettingsDialog'
+import { Studio } from './ui/Studio'
+import { keepStudio } from './live/engine'
+import { isLive, useStudio } from './live/state'
 import { Timeline, togglePlay } from './ui/Timeline'
 import { VideoStage } from './ui/VideoStage'
 
@@ -20,6 +23,16 @@ type Dialog = 'agent' | 'export' | 'settings' | null
 
 export function App() {
   const { doc, past, future, busy, job, error, media, project, pane } = useStore()
+  const view = useStudio((s) => s.view)
+  const onAir = useStudio((s) => isLive(s.live))
+  const recording = useStudio((s) => !!s.recording)
+  const go = (to: 'photo' | 'video' | 'edit' | 'record' | 'live') => {
+    const next = to === 'record' || to === 'live' ? to : null
+    if (next) useStore.setState({ playing: false })
+    else if (to !== 'edit') setMode(to as 'photo' | 'video')
+    useStudio.setState({ view: next })
+    keepStudio()
+  }
   const [dialog, setDialog] = useState<Dialog>(null)
   const [over, setOver] = useState(false)
   const photo = doc.mode === 'photo' ? doc.photo : null
@@ -28,18 +41,18 @@ export function App() {
   const video = doc.mode === 'video' && v && (window.desktop || v.clips.length || v.overlays.length || v.library.length) ? v : null
   const started = !!doc.photo || !!doc.video
   const canSave = !!photo || !!(video && videoLength(video))
-  useShortcuts(() => canSave && setDialog('export'))
+  useShortcuts(() => canSave && !view && setDialog('export'))
   useEffect(() => void checkRestore(), [])
 
   const drop = (files: File[]) => {
-    if (!files.length || useStore.getState().busy) return
+    if (view || !files.length || useStore.getState().busy) return
     if (video) void addToVideo(files)
     else void openFiles(files)
   }
 
   return (
     <div
-      className="app" data-mode={doc.mode} data-pane={pane}
+      className="app" data-mode={view ? 'studio' : doc.mode} data-pane={pane}
       onDragOver={(e) => { e.preventDefault(); setOver(true) }}
       onDragLeave={(e) => e.currentTarget.contains(e.relatedTarget as Node) || setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); drop([...e.dataTransfer.files]) }}
@@ -48,12 +61,20 @@ export function App() {
         <Logo />
         <h1>{project?.name ?? 'Makara'}</h1>
         {project && <button className="btn" onClick={() => void closeProject()}><FolderOpen /><span>Projeler</span></button>}
-        {started && <Choice label="Bölüm" hideLabel value={doc.mode} onChange={setMode} options={[{ value: 'photo', label: 'Fotoğraf' }, { value: 'video', label: 'Video' }]} />}
+        {(started || window.desktop) && (
+          <Choice
+            label="Bölüm" hideLabel value={view ?? (started ? doc.mode : 'edit')} onChange={go}
+            options={[
+              ...(started ? [{ value: 'photo' as const, label: 'Fotoğraf' }, { value: 'video' as const, label: 'Video' }] : [{ value: 'edit' as const, label: 'Düzenle' }]),
+              ...(window.desktop ? [{ value: 'record' as const, label: <>{recording && <i className="on-air" />}Kayıt</>, title: recording ? 'Kayıt sürüyor' : undefined }, { value: 'live' as const, label: <>{onAir && <i className="on-air" />}Yayın</>, title: onAir ? 'Yayındasın' : undefined }] : []),
+            ]}
+          />
+        )}
         <span className="spacer" />
         <UpdateButton />
         <NoticeButton />
-        {photo && <FileButton accept="image/*" className="btn" onFiles={(f) => void replacePhoto(f)}><ImagePlus /><span>Başka fotoğraf</span></FileButton>}
-        {started && (
+        {photo && !view && <FileButton accept="image/*" className="btn" onFiles={(f) => void replacePhoto(f)}><ImagePlus /><span>Başka fotoğraf</span></FileButton>}
+        {started && !view && (
           <>
             <button className="btn icon" onClick={undo} disabled={!past.length} aria-label="Geri al" title="Geri al (Ctrl+Z)"><Undo2 /></button>
             <button className="btn icon" onClick={redo} disabled={!future.length} aria-label="Yinele" title="Yinele (Ctrl+Shift+Z)"><Redo2 /></button>
@@ -62,15 +83,17 @@ export function App() {
         )}
         {window.desktop && <button className="btn icon" onClick={() => setDialog('agent')} aria-label="Yapay zekâ ile düzenle" title="Yapay zekâ ile düzenle"><Bot /></button>}
         <button className="btn icon" onClick={() => setDialog('settings')} aria-label="Uygulama ayarları" title="Uygulama ayarları"><Settings /></button>
-        {started && <button className="btn primary" disabled={!canSave} onClick={() => setDialog('export')} title="Kaydet (Ctrl+S)"><Download />Kaydet</button>}
+        {started && !view && <button className="btn primary" disabled={!canSave} onClick={() => setDialog('export')} title="Kaydet (Ctrl+S)"><Download />Kaydet</button>}
       </header>
 
+      {view ? <Studio view={view} /> : <>
       {(photo || video) && <Library />}
       {photo && media[photo.mediaId] ? <PhotoStage photo={photo} media={media[photo.mediaId]} />
         : video ? <VideoStage video={video} />
         : <Home mode={started ? doc.mode : null} />}
       {(photo || video) && <Inspector />}
       {video && <Timeline video={video} />}
+      </>}
 
       {over && <div className="dropping">{video ? 'Videoya eklemek için bırak' : 'Açmak için bırak'}</div>}
       {busy ? <div className="toast" role="status"><Logo />{busy}</div>
@@ -97,7 +120,7 @@ function useShortcuts(onSave: () => void) {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement
-      if (document.querySelector('dialog[open]')) return
+      if (document.querySelector('dialog[open]') || useStudio.getState().view) return
       const typing = el.matches('textarea, select, input:not([type=range]):not([type=checkbox]):not([type=color])')
       const k = e.key.toLowerCase()
       const run = (fn: () => void) => { e.preventDefault(); fn() }

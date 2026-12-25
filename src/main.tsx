@@ -2,13 +2,17 @@ import { createRoot } from 'react-dom/client'
 import './styles.css'
 import { listenAgent } from './agent'
 import { App } from './App'
+import { listenStudio, whenStudioFails } from './live/engine'
 import { startNotices } from './notices'
+import { useStore } from './store'
 import { applyTheme } from './theme'
 
 applyTheme()
 createRoot(document.getElementById('root')!).render(<App />)
 
 listenAgent()
+whenStudioFails((error) => useStore.setState({ error }))
+listenStudio()
 startNotices()
 if (import.meta.env.PROD && !window.desktop && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {})
 

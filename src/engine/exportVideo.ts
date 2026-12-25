@@ -157,9 +157,10 @@ export async function renderStill(doc: VideoDoc, media: Record<string, Media>, t
       inputs.push(input)
       const track = (await input.getPrimaryVideoTrack())!
       const f = await new CanvasSink(track, { alpha: m.alpha }).getCanvas(Math.max(await track.getFirstTimestamp(), localTime(item, start, at)))
-      if (f) frames.set(item.id, { source: f.canvas, width: m.width, height: m.height })
+      if (!f) throw new Error(`"${m.name}" dosyasının ${at.toFixed(2)}. saniyesindeki kare okunamadı.`)
+      frames.set(item.id, { source: f.canvas, width: m.width, height: m.height })
     }
-    drawFrame(canvas.getContext('2d')!, renderer(), doc, at, (i) => frames.get(i.id) ?? black())
+    if (!drawFrame(canvas.getContext('2d')!, renderer(), doc, at, (i) => frames.get(i.id) ?? black())) throw new Error('Kare çizilemedi. Yeniden dene.')
   } finally {
     for (const i of inputs) i.dispose()
   }
