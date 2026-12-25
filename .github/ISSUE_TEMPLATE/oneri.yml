@@ -3,5 +3,5 @@ description: Yeni bir özellik ya da iyileştirme
 labels: [enhancement]
 body:
   - type: textarea
-    attributes: { label: Ne yapmak istiyorsun?, description: Hangi videoda, hangi adımda işine yarayacak? }
+    attributes: { label: "Ne yapmak istiyorsun?", description: "Hangi videoda, hangi adımda işine yarayacak?" }
     validations: { required: true }

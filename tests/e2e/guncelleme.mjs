@@ -1,5 +1,6 @@
 // Paketlenmiş uygulamaya yerel bir sunucudan daha yeni bir sürüm sunar; bulduğunu, indirdiğini ve haber verdiğini dener. Windows'ta, `npm run dist` sonrasında çalışır.
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { createReadStream, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { basename, join } from 'node:path'
@@ -40,7 +41,7 @@ try {
   console.log('KALDI ', e.stack)
 } finally {
   // Kapanırken kurulum başlamasın diye süreç doğrudan sonlandırılır.
-  app?.process().kill()
+  if (app) spawnSync('taskkill', ['/pid', String(app.process().pid), '/T', '/F'])
   server.close()
   writeFileSync(config, before)
 }

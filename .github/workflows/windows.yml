@@ -57,5 +57,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: microsoft-store
-          path: release/Makara-Store-*.appx
+          path: release/store/Makara-Store-*.appx
           retention-days: 30

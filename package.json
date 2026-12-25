@@ -11,7 +11,7 @@
     "test": "vitest run tests/unit",
     "test:e2e": "node tests/e2e/run.mjs",
     "test:desktop": "node tests/e2e/desktop.mjs",
-    "store": "npm run build:desktop && electron-builder --win appx"
+    "store": "npm run build:desktop && electron-builder --win appx -c.directories.output=release/store"
   },
   "devDependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
