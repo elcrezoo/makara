@@ -48,6 +48,7 @@
     onFrame: (fn) => { frames.push(fn) },
   }
   window.makara = makara
+  window.heimer = makara
   // HyperFrames sahneleriyle ortak kullanım
   window.__timelines = window.__timelines || {}
   window.__hyperframes = { getVariables: () => ({ ...makara.vars }) }

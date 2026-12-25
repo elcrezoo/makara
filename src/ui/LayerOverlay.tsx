@@ -1,6 +1,7 @@
 import { overlaysAt } from '../engine/compose'
 import { overlaySize } from '../engine/geometry'
 import { clamp, type VideoDoc } from '../model'
+import { setKeyed, valueAt } from '../keys'
 import { editOverlay, useStore } from '../store'
 import { drag } from './hooks'
 
@@ -9,12 +10,14 @@ export function LayerOverlay({ video, time, width, height }: { video: VideoDoc; 
   const itemId = useStore((s) => s.itemId)
   const textId = useStore((s) => s.textId)
   const media = useStore((s) => s.media)
-  return overlaysAt(video, time).map((o) => {
+  return overlaysAt(video, time).map((raw) => {
+    const at = time - raw.start
+    const o = valueAt(raw, at)
     const m = media[o.mediaId]
     if (!m) return null
     const [w, h] = overlaySize(o, m.width, m.height, width, height)
     const on = o.id === itemId && !textId
-    const select = () => useStore.setState((s) => ({ itemId: o.id, textId: null, tab: s.tab === 'text' || s.tab === 'audio' ? 'clip' : s.tab }))
+    const select = () => useStore.setState((s) => ({ itemId: o.id, textId: null, tab: video.scenes[o.mediaId] && s.itemId !== o.id ? 'scene' : s.tab }))
     return (
       <div
         key={o.id} className="text-box" data-on={on} role="button" tabIndex={0} aria-label={`Katman: ${m.name}`}
@@ -25,8 +28,7 @@ export function LayerOverlay({ video, time, width, height }: { video: VideoDoc; 
           select()
           drag(e, (dx, dy) => editOverlay(`move-${o.id}`, o.id, (x) => {
             const snap = (v: number) => (Math.abs(v - 0.5) < 0.012 ? 0.5 : clamp(v, -0.5, 1.5))
-            x.x = snap(o.x + dx / width)
-            x.y = snap(o.y + dy / height)
+            setKeyed(x, at, { x: snap(o.x + dx / width), y: snap(o.y + dy / height) })
           }))
         }}
       >
@@ -41,7 +43,7 @@ export function LayerOverlay({ video, time, width, height }: { video: VideoDoc; 
               const { clientX, clientY } = e
               const from = Math.hypot(clientX - cx, clientY - cy)
               drag(e, (dx, dy) => editOverlay(`size-${o.id}`, o.id, (x) => {
-                x.scale = clamp((o.scale * Math.hypot(clientX + dx - cx, clientY + dy - cy)) / from, 0.02, 5)
+                setKeyed(x, at, { scale: clamp((o.scale * Math.hypot(clientX + dx - cx, clientY + dy - cy)) / from, 0.02, 5) })
               }))
             }}
           />

@@ -1,14 +1,17 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, session, shell } from 'electron'
 import { randomBytes } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
-import { basename, extname, join, normalize, resolve, sep } from 'node:path'
+import { basename, dirname, extname, join, normalize, resolve, sep } from 'node:path'
 import { Readable } from 'node:stream'
+import { startUpdates, checkUpdate, installUpdate } from './updates'
 import { startAgentServer } from './agentServer'
 import type { AgentInfo, ProjectInfo } from './bridge'
 import { closeScene, openScene, sceneFrame, sceneHtml } from './scenes'
 
 const NAME = 'Makara'
+/** Uygulamanın ilk adı; o günlerden kalan projeler burada durur. */
+const OLD_NAME = 'Heimer Edit'
 app.setName(NAME)
 if (process.env.MAKARA_HOME) {
   app.setPath('userData', join(process.env.MAKARA_HOME, 'veri'))
@@ -17,6 +20,9 @@ if (process.env.MAKARA_HOME) {
 const DIST = join(__dirname, '../dist')
 const ORIGIN = 'app://makara'
 const hidden = process.argv.includes('--hidden')
+
+// Yapay zekâ modelleri birden çok çekirdek kullanabilsin.
+app.commandLine.appendSwitch('enable-features', 'SharedArrayBuffer')
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } },
@@ -30,7 +36,7 @@ let showWhenReady = !hidden
 /** Arayüzün okumasına izin verilen dosyalar: yalnızca açılan veya projede geçenler. */
 const files = new Map<string, string>()
 const MIME: Record<string, string> = {
-  '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json',
+  '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json',
   '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm', '.mkv': 'video/x-matroska',
   '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.ogg': 'audio/ogg', '.flac': 'audio/flac',
   '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif', '.avif': 'image/avif', '.bmp': 'image/bmp',
@@ -95,26 +101,32 @@ async function serveAsset(path: string): Promise<Response> {
 // --- Projeler ---------------------------------------------------------------
 
 const root = () => join(app.getPath('documents'), NAME)
+const roots = () => [root(), join(app.getPath('documents'), OLD_NAME)]
 const projectFile = (dir: string) => {
   const full = resolve(dir)
-  if (!full.startsWith(resolve(root()) + sep)) throw new Error('Proje klasörü Belgeler içinde olmalı.')
+  if (!roots().some((r) => dirname(full) === resolve(r))) throw new Error('Proje klasörü Belgeler içinde olmalı.')
   return join(full, 'proje.json')
 }
 
 async function listProjects(): Promise<ProjectInfo[]> {
-  const names = await readdir(root(), { withFileTypes: true }).catch(() => [])
   const out: ProjectInfo[] = []
-  for (const d of names) {
-    if (!d.isDirectory()) continue
-    const dir = join(root(), d.name)
-    const s = await stat(projectFile(dir)).catch(() => null)
-    if (s) out.push({ dir, name: d.name, savedAt: s.mtimeMs })
+  for (const r of roots()) {
+    for (const d of await readdir(r, { withFileTypes: true }).catch(() => [])) {
+      if (!d.isDirectory()) continue
+      const dir = join(r, d.name)
+      const s = await stat(projectFile(dir)).catch(() => null)
+      if (!s) continue
+      const cover = await register(join(dir, 'kapak.jpg'))
+      out.push({ dir, name: d.name, savedAt: s.mtimeMs, cover: cover ? `${cover.url}?${s.mtimeMs}` : undefined })
+    }
   }
   return out.sort((a, b) => b.savedAt - a.savedAt)
 }
 
+const cleanName = (name: string) => name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/[. ]+$/, '').trim().slice(0, 60)
+
 async function createProject(name: string): Promise<ProjectInfo> {
-  const clean = name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/[. ]+$/, '').trim().slice(0, 60) || 'Adsız'
+  const clean = cleanName(name) || 'Adsız'
   await mkdir(root(), { recursive: true })
   for (let i = 1; ; i++) {
     const n = i === 1 ? clean : `${clean} ${i}`
@@ -130,14 +142,48 @@ async function createProject(name: string): Promise<ProjectInfo> {
 
 let writing: Promise<unknown> = Promise.resolve()
 /** Önce geçici dosyaya yazar: elektrik kesilse de eski proje bozulmaz. */
-function writeProject(dir: string, data: unknown) {
+function writeProject(dir: string, data: unknown, cover: string | null) {
   const file = projectFile(dir)
   const next = writing.catch(() => {}).then(async () => {
     await writeFile(file + '.tmp', JSON.stringify(data, null, 1))
     await rename(file + '.tmp', file)
+    if (cover) await writeFile(join(dirname(file), 'kapak.jpg'), Buffer.from(cover.slice(cover.indexOf(',') + 1), 'base64'))
   })
   writing = next
   return next
+}
+
+/** Kayıt, ses efekti ve çıkartma gibi uygulamanın ürettiği dosyalar projenin yanında durur. */
+async function addFile(dir: string, name: string, data: ArrayBuffer) {
+  const folder = join(dirname(projectFile(dir)), 'medya')
+  await mkdir(folder, { recursive: true })
+  const ext = extname(name)
+  const base = cleanName(basename(name, ext)) || 'dosya'
+  for (let i = 1; ; i++) {
+    const path = join(folder, `${base}${i === 1 ? '' : ` ${i}`}${ext}`)
+    try {
+      await writeFile(path, new Uint8Array(data), { flag: 'wx' })
+      return path
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
+    }
+  }
+}
+
+async function renameProject(dir: string, name: string): Promise<ProjectInfo> {
+  const file = projectFile(dir)
+  const from = dirname(file)
+  const n = cleanName(name)
+  if (!n) throw new Error('Ad boş olamaz.')
+  const to = join(dirname(from), n)
+  if (await stat(to).catch(() => null)) throw new Error(`"${n}" adlı bir proje zaten var.`)
+  await writing.catch(() => {})
+  await rename(from, to)
+  // Projenin kendi ürettiği dosyaların yolu da klasörle birlikte değişti.
+  const data = JSON.parse(await readFile(join(to, 'proje.json'), 'utf8')) as { files?: Record<string, { path: string }> }
+  for (const f of Object.values(data.files ?? {})) if (f.path.startsWith(from + sep)) f.path = join(to, f.path.slice(from.length + 1))
+  await writeProject(to, data, null)
+  return { dir: to, name: n, savedAt: Date.now() }
 }
 
 // --- Sahne önbelleği ve kayıt -------------------------------------------------
@@ -152,7 +198,7 @@ async function save(data: ArrayBuffer, name: string, path?: string) {
   let target = path
   if (!target) {
     const ext = extname(name).slice(1)
-    const dir = app.getPath(ext === 'mp4' ? 'videos' : 'pictures')
+    const dir = app.getPath(ext === 'mp4' ? 'videos' : ext === 'wav' ? 'music' : 'pictures')
     const r = await dialog.showSaveDialog(win!, { defaultPath: join(dir, basename(name)), filters: [{ name: ext.toUpperCase(), extensions: [ext] }] })
     if (r.canceled || !r.filePath) return null
     target = r.filePath
@@ -200,9 +246,12 @@ const show = () => {
   win.focus()
 }
 
+const bar = () => (nativeTheme.themeSource === 'dark' ? { color: '#242424', symbolColor: '#ededed', height: 51 } : { color: '#e3e3e3', symbolColor: '#1c1c1c', height: 51 })
+
 function createWindow() {
   win = new BrowserWindow({
-    width: 1440, height: 900, minWidth: 900, minHeight: 600, show: false, backgroundColor: '#e3e3e3', title: NAME, autoHideMenuBar: true,
+    width: 1440, height: 900, minWidth: 900, minHeight: 600, show: false, backgroundColor: '#d6281f', title: NAME, autoHideMenuBar: true,
+    titleBarStyle: 'hidden', titleBarOverlay: bar(),
     webPreferences: { preload: join(__dirname, 'preload.cjs'), backgroundThrottling: false, sandbox: true, contextIsolation: true, spellcheck: false },
   })
   win.once('ready-to-show', () => showWhenReady && show())
@@ -222,10 +271,16 @@ else {
   void app.whenReady().then(async () => {
     Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.getApplicationMenu() : null)
     protocol.handle('app', serve)
-    session.defaultSession.setPermissionRequestHandler((_w, permission, done) => done(permission === 'clipboard-sanitized-write'))
+    session.defaultSession.setPermissionRequestHandler((_w, permission, done) => done(permission === 'clipboard-sanitized-write' || permission === 'media'))
 
     const handlers: Record<string, (...a: never[]) => unknown> = {
-      register, listProjects, createProject, writeProject, save, agentInfo,
+      register, listProjects, createProject, writeProject, save, agentInfo, addFile, renameProject, checkUpdate, installUpdate,
+      appInfo: () => ({ version: app.getVersion(), store: !!process.windowsStore }),
+      trashProject: async (dir: string) => shell.trashItem(dirname(projectFile(dir))),
+      setTheme: (dark: boolean) => {
+        nativeTheme.themeSource = dark ? 'dark' : 'light'
+        if (process.platform !== 'darwin') win?.setTitleBarOverlay(bar())
+      },
       readProject: async (dir: string) => JSON.parse(await readFile(projectFile(dir), 'utf8')),
       reveal: (p: string) => shell.showItemInFolder(p),
       cacheRead: async (k: string) => readFile(cacheFile(k)).then(bytes, () => null),
@@ -245,6 +300,7 @@ else {
     ipcMain.on('agent:ready', () => agentReady())
     ipcMain.on('agent:result', (_e, id: number, r) => pending.get(id)?.(r))
     createWindow()
+    startUpdates((u) => win?.webContents.send('update', u))
     await startAgentServer(join(app.getPath('userData'), 'baglanti.json'), callTool)
   })
 }

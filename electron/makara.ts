@@ -62,7 +62,7 @@ type Images = { images: { time: number; jpeg: string }[] }
 const hasImages = (v: unknown): v is Images => !!v && typeof v === 'object' && 'images' in v
 
 async function mcp() {
-  const server = new Server({ name: 'makara', version: '0.2.0' }, {
+  const server = new Server({ name: 'makara', version: '1' }, {
     capabilities: { tools: {} },
     instructions: 'Makara video düzenleyicisini kullanır. get_project ile başla, değişikliklerden sonra preview_frames ile kareleri gözden geçir, kullanıcı isteyince export_video ile kaydet.',
   })

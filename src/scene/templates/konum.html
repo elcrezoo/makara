@@ -1,0 +1,23 @@
+<!doctype html>
+<html data-name="Konum" data-seconds="4" data-poster="2" data-overlay="1" data-composition-variables='[
+ {"id":"yer","type":"text","label":"Yer","default":"Kadıköy, İstanbul"},
+ {"id":"not","type":"text","label":"Alt satır","default":"Haftanın her günü 10.00 - 22.00"},
+ {"id":"renk","type":"color","label":"İğne rengi","default":"#d6281f"}]'>
+<style>
+body{margin:0;height:100vh;overflow:hidden;color:#fff}
+div{position:absolute;left:7vmin;right:7vmin;bottom:16vmin;display:flex;align-items:center;gap:3.500vmin;text-shadow:0 .4vmin 2vmin #0009}
+svg{width:15vmin;flex:none;overflow:visible}
+span{display:grid;gap:1.2vmin;overflow:hidden}
+b{font:400 8vmin/1.1 'Archivo Black';letter-spacing:-.02em}
+i{font:550 4.4vmin/1.2 'Archivo Variable'}
+</style>
+<body><div><svg viewBox="0 0 24 30"><ellipse cx="12" cy="28.500" rx="6" ry="1.500" fill="#0007"/><g><path d="M12 28C5 19 2 15 2 10.500a10 10 0 0 1 20 0C22 15 19 19 12 28Z" fill="var(--renk)"/><circle cx="12" cy="10.500" r="4" fill="#fff"/></g></svg><span><b data-var="yer"></b><i data-var="not"></i></span></div>
+<script>
+const g=document.querySelector('g'),e=document.querySelector('ellipse'),b=document.querySelector('b'),i=document.querySelector('i'),d=document.querySelector('div')
+makara.onFrame(({time})=>{
+  const s=makara.spring(time,{stiffness:190,damping:11});g.setAttribute('transform',`translate(0 ${(s-1)*46})`);e.style.opacity=Math.min(1,s)
+  const p=makara.interpolate(time,[.45,1],[0,1],'out'),q=makara.interpolate(time,[.65,1.2],[0,1],'out')
+  b.style.transform=`translateX(${(1-p)*-105}%)`;i.style.transform=`translateX(${(1-q)*-105}%)`
+  d.style.opacity=makara.interpolate(time,[makara.duration-.35,makara.duration-.05],[1,0])
+})
+</script></body></html>

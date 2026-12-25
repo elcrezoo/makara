@@ -1,0 +1,27 @@
+<!doctype html>
+<html data-name="İndirim" data-seconds="4" data-poster="2.500" data-composition-variables='[
+ {"id":"oran","type":"text","label":"İndirim","default":"%30"},
+ {"id":"baslik","type":"text","label":"Başlık","default":"Kış indirimi"},
+ {"id":"eski","type":"text","label":"Eski fiyat","default":"600 TL"},
+ {"id":"yeni","type":"text","label":"Yeni fiyat","default":"420 TL"},
+ {"id":"zemin","type":"color","label":"Zemin","default":"#ffd23f"},
+ {"id":"yazi","type":"color","label":"Yazı rengi","default":"#1c1c1c"}]'>
+<style>
+body{margin:0;height:100vh;overflow:hidden;background:var(--zemin);color:var(--yazi);display:grid;place-content:center;justify-items:center;text-align:center;gap:3vmin}
+h2{margin:0;font:750 8vmin/1.1 'Archivo Variable'}
+h1{margin:0;font:400 44vmin/.9 'Anton';letter-spacing:-.02em}
+div{display:flex;gap:5vmin;align-items:center;font:750 8vmin/1 'Archivo Variable'}
+s{position:relative;text-decoration:none;opacity:.7}
+s::after{content:'';position:absolute;left:-4%;right:-4%;top:46%;height:1vmin;background:var(--yazi);transform:scaleX(var(--c));transform-origin:0 50%}
+b{background:var(--yazi);color:var(--zemin);padding:2.4vmin 4vmin}
+</style>
+<body><h2 data-var="baslik"></h2><h1 data-var="oran"></h1><div><s data-var="eski"></s><b data-var="yeni"></b></div>
+<script>
+const [a,b,c]=['h2','h1','div'].map(x=>document.querySelector(x)),s=document.querySelector('s'),n=document.querySelector('b')
+makara.onFrame(({time})=>{
+  const p=makara.spring(time-.1,{stiffness:170,damping:12});b.style.transform=`scale(${.2+.8*p}) rotate(${(1-p)*-14+Math.sin(time*3)*1.2}deg)`;b.style.opacity=Math.min(1,p*3)
+  const q=makara.interpolate(time,[.4,.9],[0,1],'out');a.style.opacity=q;a.style.transform=`translateY(${(1-q)*6}vmin)`
+  s.style.opacity=.7*makara.interpolate(time,[.8,1.1],[0,1]);s.style.setProperty('--c',makara.interpolate(time,[1.3,1.6],[0,1],'out'))
+  const r=makara.spring(time-1.6,{stiffness:240,damping:13});n.style.transform=`scale(${r})`
+})
+</script></body></html>

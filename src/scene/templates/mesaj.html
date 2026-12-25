@@ -1,0 +1,15 @@
+<!doctype html>
+<html data-name="Mesajlaşma" data-seconds="6" data-poster="5" data-overlay="1" data-composition-variables='[
+ {"id":"mesajlar","type":"lines","label":"Mesajlar (karşı taraf için başına - koy)","default":"- Sipariş geldi mi?\nEvet, az önce!\n- Nasıl buldun?\nBayıldım 😍"},
+ {"id":"renk","type":"color","label":"Senin balonun","default":"#2f6fde"}]'>
+<style>
+body{margin:0;height:100vh;overflow:hidden;display:flex;flex-direction:column;justify-content:center;gap:2.6vmin;padding:0 8vmin;box-sizing:border-box}
+p{margin:0;max-width:74%;padding:3vmin 4.4vmin;border-radius:5vmin;font:550 5.6vmin/1.25 'Archivo Variable','Segoe UI Emoji','Noto Color Emoji';box-shadow:0 .8vmin 2.4vmin #0003}
+.o{align-self:flex-start;background:#fff;color:#1c1c1c;border-bottom-left-radius:1vmin;transform-origin:0 100%}
+.b{align-self:flex-end;background:var(--renk);color:#fff;border-bottom-right-radius:1vmin;transform-origin:100% 100%}
+</style>
+<body><script>
+const l=makara.vars.mesajlar.split('\n').filter(x=>x.trim()),gap=Math.min(1.2,(makara.duration-1.2)/l.length)
+const e=l.map(x=>{const p=document.createElement('p'),o=/^\s*-/.test(x);p.className=o?'o':'b';p.textContent=x.replace(/^\s*-\s*/,'');document.body.append(p);return p})
+makara.onFrame(({time})=>e.forEach((p,i)=>{const s=makara.spring(time-.2-i*gap,{stiffness:210,damping:17});p.style.opacity=Math.min(1,s*2);p.style.transform=`scale(${.5+.5*s})`}))
+</script></body></html>

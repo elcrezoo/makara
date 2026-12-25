@@ -1,0 +1,310 @@
+import { ask, toLines, type Word } from './ai'
+import { grabFrame, mixAudio } from './engine/exportVideo'
+import { beatsOf } from './engine/listen'
+import { SOUNDS, soundFile, wav } from './engine/sounds'
+import { applyStyle } from './engine/textStyles'
+import { SHAPES, shapeFile } from './shapes'
+import { newAudio, newClip, newText, uid, type AudioItem, type Clip, type Overlay, type TextLayer } from './model'
+import { addOverlay, edit, editAudio, editClip, editOverlay, editPhoto, editVideo, findItem, importBlob, textsOf, useStore } from './store'
+import { clipAt, clipLength, fitToBeats, localTime, place, splitAt, videoLength } from './timeline'
+
+/** Arayüzdeki araçların belge üzerindeki işleri. */
+const get = useStore.getState
+const set = useStore.setState
+const fail = (e: unknown) => set({ error: e instanceof Error ? e.message : String(e) })
+
+/** Filtre, renk ve efektin uygulanacağı öğe: seçili olan, yoksa oynatma çizgisinin altındaki klip. */
+export function target(): Clip | Overlay | null {
+  const { doc, itemId, time } = get()
+  const v = doc.video
+  if (doc.mode !== 'video' || !v) return null
+  const picked = findItem(v, itemId)
+  if (picked && 'look' in picked) return picked
+  return clipAt(v.clips, time)?.clip ?? v.clips[0] ?? null
+}
+export const isOverlay = (x: Clip | Overlay | AudioItem): x is Overlay => 'blend' in x
+
+export function editTarget(key: string | null, fn: (x: Clip | Overlay) => void) {
+  const t = target()
+  if (!t) return
+  if (isOverlay(t)) editOverlay(key && `${key}-${t.id}`, t.id, fn)
+  else editClip(key && `${key}-${t.id}`, t.id, fn)
+}
+
+export function setEffect(key: string | null, id: string, amount: number | null) {
+  const change = (o: { effects: { id: string; amount: number }[] }) => {
+    const had = o.effects.find((e) => e.id === id)
+    if (amount === null) o.effects = o.effects.filter((e) => e.id !== id)
+    else if (had) had.amount = amount
+    else o.effects.push({ id, amount })
+  }
+  if (get().doc.mode === 'photo') editPhoto(key, change)
+  else editTarget(key, change)
+}
+
+/** Geçişin gireceği kesme: seçili klibin başı; ilk klip seçiliyse ondan sonraki kesme. */
+export function cutClip(): Clip | null {
+  const { doc, itemId, time } = get()
+  const clips = doc.video?.clips ?? []
+  const i = clips.findIndex((c) => c.id === itemId)
+  const at = i >= 0 ? i : (clipAt(clips, time)?.index ?? 0)
+  return clips[Math.max(1, at)] ?? null
+}
+export function setTransition(kind: string) {
+  const c = cutClip()
+  if (!c) return
+  editClip(null, c.id, (x) => { x.transition.kind = kind })
+  // Seçilen geçiş hemen görülsün.
+  const p = place(get().doc.video!.clips).find((x) => x.clip.id === c.id)!
+  set({ itemId: c.id, textId: null, time: Math.max(0, p.start - 0.4), playing: kind !== 'none' })
+}
+export function transitionEverywhere() {
+  const c = cutClip()
+  if (c) editVideo(null, (v) => { for (const x of v.clips.slice(1)) x.transition = { ...c.transition } })
+}
+
+const lastSecond = () => Math.max(0, videoLength(get().doc.video!))
+
+export function addStyledText(style: string, text = 'Yazın', extra: Partial<TextLayer> = {}): string {
+  const { doc, time } = get()
+  const len = doc.video ? lastSecond() : 0
+  const start = doc.mode === 'video' ? Math.max(0, Math.min(time, len ? len - 0.5 : 0)) : 0
+  const t = { ...newText(start, len > start + 0.5 ? Math.min(start + 3, len) : start + 3), text }
+  if (style) applyStyle(t, style)
+  Object.assign(t, extra)
+  edit(null, (d) => { textsOf(d).push(t) })
+  set({ textId: t.id, tab: 'main', playing: false })
+  return t.id
+}
+
+export const addSticker = (emoji: string) => addStyledText('', emoji, { size: 0.22, enter: 'pop', style: { ...newText().style, shadow: null } })
+
+export async function addShape(id: string, color: string) {
+  const s = SHAPES.find((x) => x.id === id)!
+  const m = await importBlob(`${s.name}.png`, await shapeFile(id, color))
+  if (!m) return
+  const o = addOverlay(m)
+  editOverlay(null, o, (x) => { x.scale = 0.35; x.enter = 'pop'; x.out = 3 })
+}
+
+export async function addSound(id: string) {
+  const s = SOUNDS.find((x) => x.id === id)!
+  const start = get().time
+  const old = Object.values(get().media).find((m) => m.name === `${s.name}.wav`)
+  const m = old ?? (await importBlob(`${s.name}.wav`, soundFile(id)))
+  if (m) placeAudio(m.id, start, m.duration, 0.8)
+}
+
+export function placeAudio(mediaId: string, start: number, duration: number, volume: number) {
+  const a = { ...newAudio(mediaId, start, duration, volume), fadeOut: 0 }
+  editVideo(null, (v) => { v.audio.push(a) })
+  set({ itemId: a.id, textId: null, tab: 'main' })
+}
+
+// --- Ses kaydı ------------------------------------------------------------------
+
+export type Recording = { stop: () => void; cancel: () => void }
+
+/** Mikrofondan kaydeder; durunca sesi, kaydın başladığı ana koyar. Kayıt sırasında video da oynar. */
+export async function record(onLevel: (v: number) => void, onEnd: () => void): Promise<Recording | null> {
+  let stream: MediaStream
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+  } catch {
+    set({ error: 'Mikrofona ulaşılamadı. Bağlı olduğunu ve Windows gizlilik ayarlarında mikrofon izninin açık olduğunu denetle.' })
+    return null
+  }
+  const ctx = new AudioContext()
+  const meter = ctx.createAnalyser()
+  ctx.createMediaStreamSource(stream).connect(meter)
+  const levels = new Float32Array(meter.fftSize)
+  const timer = setInterval(() => {
+    meter.getFloatTimeDomainData(levels)
+    onLevel(levels.reduce((a, b) => Math.max(a, Math.abs(b)), 0))
+  }, 60)
+  const start = get().time
+  const rec = new MediaRecorder(stream)
+  const parts: Blob[] = []
+  let dropped = false
+  rec.ondataavailable = (e) => parts.push(e.data)
+  rec.onstop = async () => {
+    clearInterval(timer)
+    for (const t of stream.getTracks()) t.stop()
+    set({ playing: false })
+    onEnd()
+    try {
+      if (dropped) return
+      const b = await ctx.decodeAudioData(await new Blob(parts).arrayBuffer())
+      const n = Object.values(get().media).filter((m) => m.name.startsWith('Ses kaydı')).length + 1
+      const m = await importBlob(`Ses kaydı ${n}.wav`, wav(Array.from({ length: Math.min(2, b.numberOfChannels) }, (_, i) => b.getChannelData(i)), b.sampleRate))
+      if (m) placeAudio(m.id, start, m.duration, 1)
+    } catch (e) {
+      fail(e)
+    } finally {
+      void ctx.close()
+    }
+  }
+  rec.start()
+  if (videoLength(get().doc.video!)) set({ playing: true })
+  return { stop: () => rec.stop(), cancel: () => { dropped = true; rec.stop() } }
+}
+
+// --- Ritim ----------------------------------------------------------------------
+
+export async function markBeats(a: AudioItem) {
+  set({ busy: 'Ritim bulunuyor' })
+  const beats = await beatsOf(get().media[a.mediaId]).catch(() => [])
+  set({ busy: null, error: beats.length ? null : 'Bu seste düzenli bir ritim bulunamadı.' })
+  if (beats.length) editAudio(null, a.id, (x) => { x.beats = beats })
+}
+/** Vuruşların zaman çizgisindeki yeri. */
+export const beatTimes = (a: AudioItem) => a.beats.filter((b) => b >= a.in && b <= a.out).map((b) => a.start + b - a.in)
+export const cutToBeats = (a: AudioItem) => editVideo(null, (v) => { v.clips = fitToBeats(v.clips, beatTimes(a)) })
+
+// --- Kare dondurma ----------------------------------------------------------------
+
+export async function freeze() {
+  const { doc, time, media } = get()
+  const v = doc.video!
+  const p = clipAt(v.clips, time)
+  if (!p || p.clip.kind !== 'video' || time >= p.end) return
+  try {
+    const m = await importBlob(`Kare ${Date.now().toString(36)}.png`, await grabFrame(media[p.clip.mediaId], localTime(p.clip, p.start, time)))
+    if (!m) return
+    const { look, quarter, flipH, fit, zoom, focusX, focusY, effects, mask, chroma } = structuredClone(p.clip)
+    const still: Clip = { ...newClip(m.id, 'image', 2), look, quarter, flipH, fit, zoom, focusX, focusY, effects, mask, chroma }
+    const clips = splitAt(v.clips, time)
+    editVideo(null, (d) => {
+      if (clips) d.clips = clips
+      d.clips.splice(p.index + (clips || time - p.start > clipLength(p.clip) / 2 ? 1 : 0), 0, still)
+    })
+    set({ itemId: still.id, textId: null })
+  } catch (e) {
+    fail(e)
+  }
+}
+
+// --- Yapay zekâ araçları ------------------------------------------------------------
+
+const onProgress = (progress: number, label: string) => set({ job: { progress, label } })
+
+/** Videodaki konuşmayı dinleyip kelimeleri zamanlarıyla döndürür. `clips`: müzik ve efekt kanalları dinlenmez. */
+export async function listen(model: string, language: string | null, source: 'clips' | 'all'): Promise<Word[]> {
+  const { doc, media } = get()
+  const v = doc.video!
+  onProgress(0, 'Ses hazırlanıyor')
+  try {
+    const b = await mixAudio(source === 'clips' ? { ...v, audio: [] } : v, media, videoLength(v), new AbortController().signal)
+    if (!b) throw new Error(source === 'clips' ? 'Kliplerde ses yok. Anlatımın ayrı bir ses dosyasındaysa kaynak olarak "Bütün sesler"i seç.' : 'Videoda ses yok.')
+    const step = b.sampleRate / 16000
+    const [l, r] = [b.getChannelData(0), b.getChannelData(1)]
+    const audio = new Float32Array(Math.floor(b.length / step))
+    for (let i = 0; i < audio.length; i++) {
+      let s = 0
+      for (let k = 0; k < step; k++) s += l[i * step + k] + r[i * step + k]
+      audio[i] = s / (2 * step)
+    }
+    const reply = await ask({ kind: 'speech', audio, model, language }, [audio.buffer], onProgress)
+    return (reply as { words: Word[] }).words
+  } finally {
+    set({ job: null })
+  }
+}
+
+export type CaptionLook = { style: string; highlight: string; perLine: number }
+export function placeCaptions(words: Word[], look: CaptionLook): number {
+  const y = get().doc.video?.aspect === '16:9' ? 0.86 : 0.76
+  const lines = toLines(words, look.perLine)
+  editVideo(null, (v) => {
+    v.texts.push(...lines.map((l) => {
+      const t = { ...newText(l.start, l.end), text: l.text, words: l.words, highlight: look.highlight, size: 0.065, y }
+      applyStyle(t, look.style)
+      return t
+    }))
+  })
+  return lines.length
+}
+
+export async function autoCaptions(model: string, language: string | null, source: 'clips' | 'all', look: CaptionLook) {
+  try {
+    const words = await listen(model, language, source)
+    if (!words.length) throw new Error('Anlaşılır bir konuşma bulunamadı.')
+    placeCaptions(words, look)
+  } catch (e) {
+    fail(e)
+  }
+}
+
+/** Fotoğrafın arka planını siler; sonuç, aynı yerde saydam bir PNG olur. */
+export async function removeBackground() {
+  const { doc, media } = get()
+  const item = target()
+  const id = doc.mode === 'photo' ? doc.photo?.mediaId : item?.mediaId
+  const m = id ? media[id] : undefined
+  if (!m?.bitmap) return
+  onProgress(0, 'Fotoğraf hazırlanıyor')
+  try {
+    const image = await createImageBitmap(m.bitmap)
+    const r = (await ask({ kind: 'cutout', image }, [image], onProgress)) as { image: Blob }
+    const cut = await importBlob(`${m.name.replace(/\.[^.]+$/, '')} arkasız.png`, r.image)
+    if (!cut) return
+    if (doc.mode === 'photo') editPhoto(null, (p) => { p.mediaId = cut.id })
+    else if (item && isOverlay(item)) editOverlay(null, item.id, (o) => { o.mediaId = cut.id })
+    else if (item) editClip(null, item.id, (c) => { c.mediaId = cut.id })
+  } catch (e) {
+    fail(e)
+  } finally {
+    set({ job: null })
+  }
+}
+
+// --- Küçük işler ------------------------------------------------------------------
+
+/** Ana klibi, olduğu anda üst katmana taşır. */
+export function clipToOverlay(id: string) {
+  const v = get().doc.video!
+  const p = place(v.clips).find((x) => x.clip.id === id)
+  if (!p || v.clips.length < 2) return
+  const { fit: _f, zoom: _z, focusX: _x, focusY: _y, motion: _m, transition: _t, ...base } = structuredClone(p.clip)
+  const o: Overlay = { ...base, keys: [], id: uid(), start: p.start, x: 0.5, y: 0.5, scale: 0.6, rotation: 0, opacity: 1, blend: 'normal', enter: 'none', exit: 'none' }
+  editVideo(null, (d) => {
+    d.clips = d.clips.filter((c) => c.id !== id)
+    d.overlays.push(o)
+  })
+  set({ itemId: o.id })
+}
+export function overlayToClip(id: string) {
+  editVideo(null, (d) => {
+    const o = d.overlays.find((x) => x.id === id)
+    if (!o) return
+    d.overlays = d.overlays.filter((x) => x.id !== id)
+    const c: Clip = { ...newClip(o.mediaId, o.kind, o.out), in: o.in, out: o.out, speed: o.speed, volume: o.volume, voice: o.voice, look: o.look, quarter: o.quarter, flipH: o.flipH, effects: o.effects, chroma: o.chroma, mask: o.mask, id }
+    const at = place(d.clips).findIndex((p) => (p.start + p.end) / 2 > o.start)
+    d.clips.splice(at < 0 ? d.clips.length : at, 0, c)
+  })
+}
+/** Katmanın üst üste gelme sırasını değiştirir. */
+export const reorderOverlay = (id: string, d: 1 | -1) => editVideo(null, (v) => {
+  const i = v.overlays.findIndex((o) => o.id === id)
+  const j = i + d
+  if (i >= 0 && j >= 0 && j < v.overlays.length) [v.overlays[i], v.overlays[j]] = [v.overlays[j], v.overlays[i]]
+})
+/** Klibin sesini ayrı bir ses öğesi yapar; klip sessizleşir. */
+export function detachAudio(id: string) {
+  const v = get().doc.video!
+  const c = findItem(v, id) as Clip | Overlay
+  const start = isOverlay(c) ? c.start : place(v.clips).find((p) => p.clip.id === id)!.start
+  if (c.speed !== 1) return set({ error: 'Sesi ayırmak için önce klibin hızını 1x yap.' })
+  const a: AudioItem = { ...newAudio(c.mediaId, start, c.out, c.volume), in: c.in, voice: c.voice, fadeOut: 0 }
+  editVideo(null, (d) => {
+    d.audio.push(a)
+    ;(findItem(d, id) as Clip).volume = 0
+  })
+  set({ itemId: a.id })
+}
+export const startOfItem = (id: string) => {
+  const { doc } = get()
+  const v = doc.video
+  if (doc.mode !== 'video' || !v) return 0
+  return place(v.clips).find((p) => p.clip.id === id)?.start ?? [...v.overlays, ...v.audio, ...v.texts].find((x) => x.id === id)?.start ?? 0
+}

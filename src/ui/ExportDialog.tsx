@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { exportPhoto, photoExportSize, type PhotoFormat } from '../engine/exportPhoto'
-import { exportVideo, videoExportSize } from '../engine/exportVideo'
+import { exportAudio, exportGif, exportVideo, videoExportSize } from '../engine/exportVideo'
 import { saveBlob } from '../save'
 import { prepareScenes, useStore } from '../store'
 import { videoLength } from '../timeline'
@@ -16,14 +16,16 @@ const size = (b: Blob) => (b.size > 1e6 ? `${(b.size / 1e6).toLocaleString('tr',
 type Result = { blob: Blob; name: string; url: string }
 
 export function ExportDialog({ onClose }: { onClose: () => void }) {
-  const { doc, media } = useStore()
+  const { doc, media, project } = useStore()
   const ref = useRef<HTMLDialogElement>(null)
   const abort = useRef<AbortController | null>(null)
   const [format, setFormat] = useState<PhotoFormat>('jpeg')
   const [quality, setQuality] = useState(92)
   const [long, setLong] = useState(0)
-  const [short, setShort] = useState<720 | 1080>(1080)
-  const [fps, setFps] = useState<30 | 60>(30)
+  const [short, setShort] = useState(1080)
+  const [fps, setFps] = useState(30)
+  const [level, setLevel] = useState(1)
+  const [kind, setKind] = useState<'mp4' | 'gif' | 'wav'>('mp4')
   const [progress, setProgress] = useState<number | null>(null)
   const [result, setResult] = useState<Result | null>(null)
   const [error, setError] = useState('')
@@ -35,7 +37,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     ref.current?.showModal()
     return () => abort.current?.abort()
   }, [])
-  useEffect(() => () => { if (result) URL.revokeObjectURL(result.url) }, [result])
+  // Kapanan önizleme dosyayı okumayı bitirsin.
+  useEffect(() => () => { if (result) setTimeout(() => URL.revokeObjectURL(result.url), 2000) }, [result])
 
   const save = async (r: Result) => {
     try {
@@ -54,9 +57,11 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       const media = useStore.getState().media
       const blob = photo
         ? await exportPhoto(photo, media[photo.mediaId], format, quality, long || null)
-        : await exportVideo(video!, media, { short, fps, signal: ac.signal, onProgress: setProgress })
-      const ext = photo ? { jpeg: 'jpg', png: 'png', webp: 'webp' }[format] : 'mp4'
-      const r = { blob, name: `makara-${stamp()}.${ext}`, url: URL.createObjectURL(blob) }
+        : kind === 'wav' ? await exportAudio(video!, media, ac.signal)
+        : kind === 'gif' ? await exportGif(video!, media, { short: 360, fps: 15, signal: ac.signal, onProgress: setProgress })
+        : await exportVideo(video!, media, { short, fps, quality: level, signal: ac.signal, onProgress: setProgress })
+      const ext = photo ? { jpeg: 'jpg', png: 'png', webp: 'webp' }[format] : kind
+      const r = { blob, name: `${project?.name ?? 'makara'}-${stamp()}.${ext}`, url: URL.createObjectURL(blob) }
       setResult(r)
       await save(r)
     } catch (e) {
@@ -69,13 +74,13 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     }
   }
 
-  const dims = photo ? photoExportSize(photo, media[photo.mediaId], long || null) : videoExportSize(video!, short)
+  const dims = photo ? photoExportSize(photo, media[photo.mediaId], long || null) : videoExportSize(video!, kind === 'gif' ? 360 : short)
   return (
     <dialog ref={ref} className="export" onClose={onClose} onCancel={(e) => progress !== null && e.preventDefault()}>
       <h2>{photo ? 'Fotoğrafı kaydet' : 'Videoyu kaydet'}</h2>
       {result ? (
         <>
-          {photo ? <img src={result.url} alt="Kaydedilen fotoğraf" /> : <video src={result.url} controls playsInline />}
+          {photo || kind === 'gif' ? <img src={result.url} alt="Kaydedilen görüntü" /> : kind === 'wav' ? <audio src={result.url} controls /> : <video src={result.url} controls playsInline />}
           <p>{result.name}, {size(result.blob)}</p>
           {error && <p className="error" role="alert">{error}</p>}
           <div className="row end">
@@ -86,7 +91,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       ) : progress !== null ? (
         <>
           <progress max={1} value={photo ? undefined : progress} />
-          <p role="status">{photo ? 'Kaydediliyor' : `Video hazırlanıyor, %${Math.floor(progress * 100)}. Bu sekme açık kalsın.`}</p>
+          <p role="status">{photo ? 'Kaydediliyor' : `Video hazırlanıyor, %${Math.floor(progress * 100)}. Uygulama açık kalsın.`}</p>
           {video && <div className="row end"><button className="btn" onClick={() => abort.current?.abort()}>İptal et</button></div>}
         </>
       ) : (
@@ -99,11 +104,17 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             </>
           ) : (
             <>
-              <Choice label="Çözünürlük" value={short} onChange={setShort} options={[{ value: 720, label: '720p' }, { value: 1080, label: '1080p' }]} />
-              <Choice label="Akıcılık" value={fps} onChange={setFps} options={[{ value: 30, label: '30 kare/sn' }, { value: 60, label: '60 kare/sn' }]} />
+              <Choice label="Tür" value={kind} onChange={setKind} options={[{ value: 'mp4', label: 'Video (MP4)' }, { value: 'gif', label: 'GIF' }, { value: 'wav', label: 'Yalnızca ses' }]} />
+              {kind === 'mp4' && (
+                <>
+                  <Choice label="Çözünürlük" value={short} onChange={setShort} options={[{ value: 720, label: '720p' }, { value: 1080, label: '1080p' }, { value: 1440, label: '2K' }, { value: 2160, label: '4K' }]} />
+                  <Choice label="Saniyedeki kare" value={fps} onChange={setFps} options={[24, 30, 60].map((v) => ({ value: v, label: v }))} />
+                  <Choice label="Kalite" value={level} onChange={setLevel} options={[{ value: 0.5, label: 'Küçük dosya' }, { value: 1, label: 'Normal' }, { value: 2, label: 'En yüksek' }]} />
+                </>
+              )}
             </>
           )}
-          <p>{dims[0]} × {dims[1]} piksel{video && `, ${videoLength(video).toLocaleString('tr', { maximumFractionDigits: 1 })} saniye, MP4`}</p>
+          <p>{kind !== 'wav' && `${dims[0]} × ${dims[1]} piksel`}{video && `${kind === 'wav' ? '' : ', '}${videoLength(video).toLocaleString('tr', { maximumFractionDigits: 1 })} saniye`}</p>
           {error && <p className="error" role="alert">{error}</p>}
           <div className="row end">
             <button className="btn" onClick={() => ref.current?.close()}>Vazgeç</button>

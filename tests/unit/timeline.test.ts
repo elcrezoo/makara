@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { toLines } from '../../src/ai'
+import { findBeats } from '../../src/engine/listen'
+import { addKey, removeKey, setKeyed, splitKeys, valueAt } from '../../src/keys'
 import { newAudio, newClip, newOverlay, newVideo, upgradeDoc, type Doc } from '../../src/model'
 import {
-  clipAt, clipLength, clipsAt, formatTime, gainAt, moveClip, overlayEnd, parseSubtitles, place, sounds, sourceTime, splitAt, splitItem, trimClip, trimItem, videoLength,
+  clipAt, clipLength, clipsAt, fitToBeats, formatTime, gainAt, moveClip, overlayEnd, parseSubtitles, place, sounds, sourceTime, splitAt, splitItem, trimClip, trimItem, videoLength,
 } from '../../src/timeline'
 
 const a = { ...newClip('a', 'video', 10), id: 'a' }
@@ -101,5 +104,58 @@ describe('altyazı ve eski kayıtlar', () => {
     expect(v.audio[0]).toMatchObject({ mediaId: 's', in: 5, volume: 0.4, start: 0, fadeOut: 1.5 })
     expect(v.clips[0]).toMatchObject({ id: 'k', in: 1, out: 4, motion: 'none', transition: { kind: 'none' } })
     expect('music' in v).toBe(false)
+  })
+})
+
+describe('ritim', () => {
+  it('düzenli vuruşları bulur', () => {
+    const e = new Float32Array(1200)
+    for (let t = 0.3; t < 12; t += 0.5) for (let i = 0; i < 8; i++) e[Math.round(t * 100) + i] = 1 - i / 8
+    const beats = findBeats(e, 100)
+    expect(beats.length).toBeGreaterThan(20)
+    for (const b of beats.slice(0, 20)) expect(Math.abs(((b - 0.3 + 0.25) % 0.5) - 0.25)).toBeLessThan(0.03)
+  })
+  it('klipleri vuruşta bitirir', () => {
+    const out = place(fitToBeats([a, b], [0, 3, 6, 9, 12]))
+    expect(out.map((p) => p.end)).toEqual([9, 12])
+  })
+})
+
+describe('anahtar kareler', () => {
+  const o = () => ({ ...newOverlay('x', 'image', 4, 2), id: 'o' })
+  it('ara değeri hesaplar, uçlarda sabit kalır', () => {
+    const x = o()
+    addKey(x, 1)
+    setKeyed(x, 3, { x: 0.9 })
+    x.keys[0].ease = 'linear'
+    expect(valueAt(x, 0).x).toBe(0.5)
+    expect(valueAt(x, 2).x).toBeCloseTo(0.7)
+    expect(valueAt(x, 4).x).toBe(0.9)
+  })
+  it('bölünce hareket kesilmez', () => {
+    const x = o()
+    x.keys = [{ t: 0, ease: 'linear', v: { x: 0 } }, { t: 4, ease: 'linear', v: { x: 1 } }]
+    const [p, q] = splitItem(x, 3)!
+    splitKeys(p, q, 1)
+    expect(valueAt(p, 1).x).toBeCloseTo(0.25)
+    expect(valueAt(q, 0).x).toBeCloseTo(0.25)
+    expect(valueAt(q, 3).x).toBeCloseTo(1)
+  })
+  it('son kare silinince görünüm sabit kalır', () => {
+    const x = o()
+    addKey(x, 1)
+    setKeyed(x, 1, { scale: 2 })
+    removeKey(x, 1)
+    expect([x.keys.length, x.scale]).toEqual([0, 2])
+  })
+})
+
+describe('altyazı satırları', () => {
+  const w = (text: string, start: number) => ({ text, start, end: start + 0.3 })
+  it('cümle sonunda ve duraklamada böler, üst üste bindirmez', () => {
+    const lines = toLines([w('Merhaba', 0), w('dünya.', 0.4), w('Bugün', 0.8), w('hava', 1.1), w('çok', 3), w('güzel', 3.3)], 4)
+    expect(lines.map((l) => l.text)).toEqual(['Merhaba dünya.', 'Bugün hava', 'çok güzel'])
+    expect(lines[1].words[1].t).toBeCloseTo(0.3)
+    for (let i = 1; i < lines.length; i++) expect(lines[i - 1].end).toBeLessThanOrEqual(lines[i].start)
   })
 })

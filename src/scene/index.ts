@@ -23,7 +23,7 @@ export function sceneVars(html: string): SceneVar[] {
   }
 }
 
-const ORDER = ['baslik', 'isim', 'urun', 'liste', 'sayac', 'grafik', 'alinti', 'kapanis']
+const ORDER = ['baslik', 'kinetik', 'isim', 'abone', 'urun', 'indirim', 'liste', 'mesaj', 'konum', 'gerisayim', 'sayac', 'grafik', 'alinti', 'kapanis']
 export const TEMPLATES: Template[] = Object.entries(raw).map(([path, html]) => {
   const d = new DOMParser().parseFromString(html, 'text/html').documentElement.dataset
   return {

@@ -60,3 +60,28 @@ export function FileButton(p: {
     </>
   )
 }
+
+const COLORS = ['#ffffff', '#000000', '#d6281f', '#ffd23f', '#2f6fde', '#2e8b57', '#ff7ab6']
+
+/** `none` verilirse renksiz seçeneği de olur; seçilince boş metin döner. */
+export function Swatches(p: { label: string; value: string; none?: string; onPick: (c: string) => void; onDrag: (c: string) => void }) {
+  return (
+    <div className="choice" role="group" aria-label={p.label}>
+      <span className="choice-label">{p.label}</span>
+      <div className="swatches">
+        {p.none && <button className="no-color" aria-label={p.none} title={p.none} aria-pressed={!p.value} onClick={() => p.onPick('')} />}
+        {COLORS.map((c) => <button key={c} aria-label={c} aria-pressed={p.value === c} style={{ background: c }} onClick={() => p.onPick(c)} />)}
+        <input type="color" aria-label="Başka renk" value={p.value || '#ffffff'} onChange={(e) => p.onDrag(e.target.value)} />
+      </div>
+    </div>
+  )
+}
+
+/** Çok seçenekli alanlar için açılır liste. */
+export function Select<T extends string>(p: { label: string; value: T; options: { id: T; name: string }[]; onChange: (v: T) => void }) {
+  return (
+    <label className="field inline"><span>{p.label}</span>
+      <select value={p.value} onChange={(e) => p.onChange(e.target.value as T)}>{p.options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
+    </label>
+  )
+}

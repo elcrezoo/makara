@@ -1,0 +1,21 @@
+<!doctype html>
+<html data-name="Kelime kelime" data-seconds="4" data-poster="1" data-composition-variables='[
+ {"id":"metin","type":"lines","label":"Kelimeler (her satır bir vuruş)","default":"Bugün\nher şey\ndeğişiyor"},
+ {"id":"zemin","type":"color","label":"Zemin","default":"#1c1c1c"},
+ {"id":"yazi","type":"color","label":"Yazı rengi","default":"#ffffff"},
+ {"id":"renk","type":"color","label":"Vurgu","default":"#ffd23f"}]'>
+<style>
+body{margin:0;height:100vh;overflow:hidden;background:var(--zemin);display:grid;place-items:center}
+b{grid-area:1/1;font:400 1em/.95 'Archivo Black';letter-spacing:-.04em;text-align:center;white-space:nowrap;text-transform:uppercase}
+</style>
+<body><script>
+const list=makara.vars.metin.split('\n').filter(x=>x.trim())
+const each=makara.duration/list.length
+const els=list.map((w,i)=>{const b=document.createElement('b');b.textContent=w;b.lang='tr';b.style.color=i%2?'var(--renk)':'var(--yazi)';b.style.fontSize=Math.min(44,150/Math.max(2,w.length))+'vw';document.body.append(b);return b})
+makara.onFrame(({time})=>{
+  const n=Math.min(list.length-1,Math.floor(time/each));const t=time-n*each
+  const flip=n%2;document.body.style.background=flip?'color-mix(in srgb,var(--renk) 0%,var(--zemin))':'var(--zemin)'
+  els.forEach((b,i)=>{b.style.visibility=i===n?'':'hidden';if(i!==n)return
+    const s=makara.spring(t,{stiffness:260,damping:17});b.style.transform=`rotate(${(1-s)*(flip?8:-8)}deg) scale(${makara.interpolate(s,[0,1],[1.9,1])+t*.04})`;b.style.opacity=Math.min(1,t*16)})
+})
+</script></body></html>

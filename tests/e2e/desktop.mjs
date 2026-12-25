@@ -121,6 +121,26 @@ const steps = {
     assert.ok(bad.isError && /zoom/.test(bad.content[0].text))
     assert.equal((await ai.call('get_project')).clips[1].speed, 1, 'hatalı istek yarım kalmamalı')
   },
+  async 'efekt, maske, anahtar kare, stil ve ses efekti'() {
+    const o = await ai.call('add_scene', { name: 'Yeşil', html: '<style>body{margin:0;background:#00d040}</style>', duration: 2, to: 'overlay', start: 0 })
+    await ai.call('update_item', { id: o.itemId, changes: { scale: 0.5, keys: [{ t: 0, x: 0.25, ease: 'linear' }, { t: 1, x: 0.75 }] } })
+    const [a, b] = await frames([0, 0.99], 'hareket')
+    near(await color(a, 0.25, 0.5), [0, 208, 64], 'katman solda başlar')
+    near(await color(a, 0.75, 0.5), [224, 32, 32], 'sağ boş')
+    near(await color(b, 0.75, 0.5), [0, 208, 64], 'katman sağa gider')
+    await ai.call('update_item', { id: o.itemId, changes: { keys: [], x: 0.5, scale: 1, chroma: { color: '#00d040' } } })
+    near(await color((await frames([0.5], 'perde'))[0], 0.5, 0.5), [224, 32, 32], 'yeşil silinir')
+    await ai.call('update_item', { id: o.itemId, changes: { chroma: { on: false }, mask: { kind: 'circle', size: 0.5 }, effects: [{ id: 'negative', amount: 100 }] } })
+    const [m] = await frames([0.5], 'maske')
+    near(await color(m, 0.5, 0.5), [255, 47, 191], 'maske içinde negatif')
+    near(await color(m, 0.05, 0.05), [224, 32, 32], 'maske dışı saydam')
+    await ai.call('remove_item', { id: o.itemId })
+    const looks = await ai.call('list_looks')
+    for (const kind of Object.keys(looks.transitions)) await ai.call('update_item', { id: title.itemId, changes: { transition: { kind, duration: 1 } } })
+    await ai.call('add_text', { text: 'Çok iyi', start: 0, end: 2, options: { preset: 'neon', enter: 'letters', loop: 'wave', y: 0.7 } })
+    await ai.call('add_sound', { sound: 'patlama', start: 1 })
+    await frames([0.15, 1.6], 'stil')
+  },
   async 'video, ses ve fotoğraf eklenir, kaydedilir'() {
     wav(join(out, 'ses.wav'), 440, 5)
     await ai.call('add_media', { paths: [join(out, 'ses.wav')] })
@@ -142,7 +162,6 @@ const steps = {
   },
   async 'arayüzde görünür, oynar ve geri alınır'() {
     await page.locator('.item.clip').nth(4).waitFor()
-    await page.getByRole('tab', { name: 'Sahne' }).click()
     const ruler = await page.locator('.ruler').boundingBox()
     await page.mouse.click(ruler.x + 1, ruler.y + 8)
     await page.waitForTimeout(500)
@@ -158,6 +177,7 @@ const steps = {
   },
   async 'sahne formu ve şablon galerisi çalışır'() {
     await page.locator('.item.clip').last().click()
+    await page.getByRole('tablist', { name: 'Ayar sekmeleri' }).getByRole('tab', { name: 'Sahne' }).click()
     await page.getByLabel('Ürün adı').fill('Seramik kupa')
     await page.locator('.scene-status').waitFor()
     await page.locator('.scene-status').waitFor({ state: 'detached', timeout: 60000 })
@@ -166,7 +186,7 @@ const steps = {
     await page.waitForTimeout(1200)
     await page.screenshot({ path: join(out, 'ekran-3.png') })
     await page.getByRole('button', { name: 'Vazgeç' }).click()
-    await page.getByRole('button', { name: 'Başka sahne ekle' }).click()
+    await page.getByRole('tablist', { name: 'Kitaplık bölümleri' }).getByRole('tab', { name: 'Sahne' }).click()
     await page.waitForTimeout(1500)
     await page.screenshot({ path: join(out, 'ekran-4.png') })
   },

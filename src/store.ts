@@ -4,13 +4,18 @@ import { loadMedia, type Media, type Origin } from './engine/media'
 import { sceneKey, sceneMedia } from './engine/scenes'
 import {
   nearestAspect, newAudio, newClip, newGeometry, newLook, newOverlay, newText, newVideo, uid,
-  type AudioItem, type Clip, type Doc, type Overlay, type PhotoDoc, type Scene, type TextLayer, type VideoDoc,
+  type Aspect, type AudioItem, type Clip, type Doc, type Overlay, type PhotoDoc, type Scene, type TextLayer, type VideoDoc,
 } from './model'
 import { hasSaved, load, originOf, save, saveMedia } from './persist'
+import { applyStyle } from './engine/textStyles'
+import { splitKeys } from './keys'
 import { TEMPLATES } from './scene'
 import { clipAt, clipsLength, moveClip, overlayEnd, parseSubtitles, splitAt, splitItem, videoLength } from './timeline'
 
-export type Tab = 'filter' | 'adjust' | 'crop' | 'clip' | 'text' | 'audio' | 'scene'
+/** Soldaki kitaplık bölümü. */
+export type Lib = 'media' | 'audio' | 'text' | 'sticker' | 'effect' | 'transition' | 'filter' | 'scene' | 'crop'
+/** Sağdaki ayar sekmesi. */
+export type Tab = 'main' | 'color' | 'motion' | 'cutout' | 'style' | 'scene'
 export type SceneStatus = { progress: number } | { error: string }
 
 type State = {
@@ -20,7 +25,12 @@ type State = {
   future: Doc[]
   media: Record<string, Media>
   scenes: Record<string, SceneStatus>
+  lib: Lib
   tab: Tab
+  /** Dar ekranda hangi panelin göründüğü. */
+  pane: 'lib' | 'inspect'
+  /** Süren yapay zekâ işi. */
+  job: { label: string; progress: number } | null
   /** Seçili klip, katman veya ses. */
   itemId: string | null
   textId: string | null
@@ -33,10 +43,10 @@ type State = {
 
 const EMPTY: Doc = { mode: 'photo', photo: null, video: null }
 const FRESH = {
-  doc: EMPTY, past: [], future: [], media: {}, scenes: {}, tab: 'filter' as Tab, itemId: null, textId: null, time: 0, playing: false,
+  doc: EMPTY, past: [], future: [], media: {}, scenes: {}, lib: 'media' as Lib, tab: 'main' as Tab, pane: 'lib' as const, itemId: null, textId: null, time: 0, playing: false,
 }
 
-export const useStore = create<State>(() => ({ ...FRESH, project: null, busy: null, error: null, canRestore: false }))
+export const useStore = create<State>(() => ({ ...FRESH, project: null, job: null, busy: null, error: null, canRestore: false }))
 
 const get = useStore.getState
 const set = useStore.setState
@@ -45,13 +55,25 @@ let lastKey: string | null = null
 /** Sürükleme veya kaydırma bitti: sonraki değişiklik ayrı bir geri alma adımı olur. */
 export const sealHistory = () => { lastKey = null }
 
+/** Projeler listesindeki küçük resim: ekrandaki kare. */
+function coverOf(): string | null {
+  const c = document.querySelector<HTMLCanvasElement>('.frame canvas')
+  if (!window.desktop || !c?.width) return null
+  const small = document.createElement('canvas')
+  const k = 360 / Math.max(c.width, c.height)
+  small.width = Math.round(c.width * k)
+  small.height = Math.round(c.height * k)
+  small.getContext('2d')!.drawImage(c, 0, 0, small.width, small.height)
+  return small.toDataURL('image/jpeg', 0.8)
+}
+
 let saveTimer = 0
 async function saveNow() {
   if (!saveTimer) return
   clearTimeout(saveTimer)
   saveTimer = 0
   const { project, doc, media } = get()
-  await save(project, doc, media).catch((e) => set({ error: `Proje kaydedilemedi: ${e instanceof Error ? e.message : e}` }))
+  await save(project, doc, media, coverOf()).catch((e) => set({ error: `Proje kaydedilemedi: ${e instanceof Error ? e.message : e}` }))
 }
 function scheduleSave() {
   clearTimeout(saveTimer)
@@ -157,11 +179,17 @@ const needProject = async (name: string) => {
 }
 
 /** Boş bir video ile başlar; sahneler ve yazılar kendi başına da video olabilir. */
-export async function startBlank() {
+export async function startBlank(aspect: Aspect = '9:16') {
   await needProject('Adsız')
   setMode('video')
-  if (!get().doc.video) fill({ video: newVideo('9:16') })
-  set({ tab: 'scene' })
+  if (!get().doc.video) fill({ video: newVideo(aspect) })
+  set({ lib: 'text' })
+}
+
+/** Dosyayı projede tutar. Düzenleme sayılmaz, geri alınca kaybolmaz. */
+function keep(id: string) {
+  const add = (d: Doc): Doc => (d.video && !d.video.library.includes(id) ? { ...d, video: { ...d.video, library: [...d.video.library, id] } } : d)
+  set((s) => ({ doc: add(s.doc), past: s.past.map(add), future: s.future.map(add) }))
 }
 
 // --- Dosya ekleme -------------------------------------------------------------
@@ -178,6 +206,7 @@ async function importOrigins(list: { name: string; from: () => Promise<Origin | 
       set((s) => ({ media: { ...s.media, [m.id]: m } }))
       out.push(m)
       saveMedia(m)
+      keep(m.id)
     } catch (e) {
       errors.push(e instanceof Error ? e.message : String(e))
     }
@@ -197,6 +226,14 @@ const importFiles = (files: File[]) => importOrigins(files.map((f) => ({
 export const importPaths = (paths: string[]) =>
   importOrigins(paths.map((p) => ({ name: p.split(/[\\/]/).at(-1)!, from: () => originOf(p) })))
 
+/** Uygulamanın ürettiği dosyayı (kayıt, ses efekti, çıkartma) projeye ekler. Masaüstünde proje klasörüne yazar. */
+export async function importBlob(name: string, blob: Blob): Promise<Media | undefined> {
+  const { project } = get()
+  const path = window.desktop && project ? await window.desktop.addFile(project.dir, name, await blob.arrayBuffer()) : null
+  const [m] = await importOrigins([{ name, from: async () => (path ? originOf(path) : { file: blob }) }])
+  return m
+}
+
 const PHOTO_SECONDS = 4
 const kindOf = (m: Media) => m.kind as 'video' | 'image'
 export const mediaSeconds = (m: Media) => (m.kind === 'image' ? PHOTO_SECONDS : m.duration)
@@ -210,7 +247,7 @@ export function addClips(items: Media[]): string[] {
   const v = get().doc.video
   const first = items.find((m) => m.kind !== 'audio')
   if (!v) {
-    fill({ video: { ...newVideo(first ? nearestAspect(first.width, first.height) : '9:16'), clips, audio } })
+    fill({ video: { ...newVideo(first ? nearestAspect(first.width, first.height) : '9:16'), clips, audio, library: items.map((m) => m.id) } })
   } else {
     editVideo(null, (d) => {
       d.clips.push(...clips)
@@ -224,7 +261,7 @@ export function addClips(items: Media[]): string[] {
 export function addOverlay(m: Media, start = get().time): string {
   const o = newOverlay(m.id, kindOf(m), mediaSeconds(m), start, 0.5)
   editVideo(null, (v) => { v.overlays.push(o) })
-  set({ itemId: o.id, textId: null, tab: 'clip' })
+  set({ itemId: o.id, textId: null, tab: 'main' })
   return o.id
 }
 
@@ -240,10 +277,10 @@ export async function openFiles(files: File[]) {
 
 function openPhoto(m: Media) {
   setMode('photo')
-  const photo: PhotoDoc = { mediaId: m.id, look: newLook(), geometry: newGeometry(), texts: [] }
+  const photo: PhotoDoc = { mediaId: m.id, look: newLook(), geometry: newGeometry(), effects: [], texts: [] }
   if (get().doc.photo) edit(null, (d) => { d.photo = photo })
   else fill({ photo })
-  set({ textId: null, tab: 'filter' })
+  set({ textId: null, lib: 'filter' })
 }
 
 export async function replacePhoto(files: File[]) {
@@ -275,7 +312,11 @@ export function addSubtitles(src: string): number {
   const v = get().doc.video
   const y = v?.aspect === '16:9' ? 0.86 : 0.76
   editVideo(null, (d) => {
-    d.texts.push(...cues.map((c) => ({ ...newText(c.start, c.end), text: c.text, size: 0.06, style: 'outline' as const, y, enter: 'words' as const })))
+    d.texts.push(...cues.map((c) => {
+      const t = { ...newText(c.start, c.end), text: c.text, size: 0.06, y }
+      applyStyle(t, 'altyazi')
+      return t
+    }))
   })
   return cues.length
 }
@@ -283,7 +324,7 @@ export function addSubtitles(src: string): number {
 export function setMode(mode: Doc['mode']) {
   if (mode === get().doc.mode) return
   // Bölüm değiştirmek bir düzenleme değildir, geri alma geçmişine girmez.
-  set((s) => ({ doc: { ...s.doc, mode }, textId: null, playing: false, tab: 'filter' }))
+  set((s) => ({ doc: { ...s.doc, mode }, textId: null, playing: false, lib: mode === 'photo' ? 'filter' : 'media', tab: 'main' }))
   scheduleSave()
 }
 
@@ -295,7 +336,8 @@ export function addText() {
   const start = Math.max(0, Math.min(time, len - 1))
   const t = newText(start, doc.mode === 'video' ? Math.min(start + 3, Math.max(len, 1)) : 3)
   edit(null, (d) => { textsOf(d).push(t) })
-  set({ textId: t.id, tab: 'text' })
+  set({ textId: t.id, tab: 'main' })
+  return t.id
 }
 
 /** Seçili katman veya ses varsa onu, yoksa ana klibi böler. */
@@ -306,22 +348,44 @@ export function split(): boolean {
   for (const key of ['overlays', 'audio'] as const) {
     const i = v[key].findIndex((x) => x.id === itemId)
     if (i < 0) continue
-    const parts = splitItem(v[key][i], time)
+    const parts = splitItem(v[key][i], time) as [Overlay, Overlay] | null
     if (!parts) return false
+    if (key === 'overlays') splitKeys(parts[0], parts[1], time - parts[0].start)
     editVideo(null, (d) => { (d[key] as unknown[]).splice(i, 1, ...parts) })
     set({ itemId: parts[1].id })
     return true
   }
+  const text = v.texts.find((t) => t.id === get().textId)
+  if (text) {
+    if (time - text.start < 0.1 || text.end - time < 0.1) return false
+    const first = { ...structuredClone(text), end: time, exit: 'none' }
+    const second = { ...structuredClone(text), id: uid(), start: time, enter: 'none', words: [] }
+    splitKeys(first, second, time - text.start)
+    editVideo(null, (d) => { d.texts.splice(d.texts.findIndex((t) => t.id === text.id), 1, first, second) })
+    set({ textId: second.id })
+    return true
+  }
+  const at = clipAt(v.clips, time)
   const clips = splitAt(v.clips, time)
-  if (!clips) return false
+  if (!at || !clips) return false
+  clips[at.index] = structuredClone(clips[at.index])
+  splitKeys(clips[at.index], clips[at.index + 1], time - at.start)
   editVideo(null, (d) => { d.clips = clips })
   set({ itemId: clipAt(clips, time)?.clip.id ?? null })
   return true
 }
 
 export function duplicate() {
-  const { itemId } = get()
+  const { itemId, textId, doc } = get()
   const id = uid()
+  if (textId) {
+    edit(null, (d) => {
+      const t = textsOf(d).find((x) => x.id === textId)!
+      const length = t.end - t.start
+      textsOf(d).push({ ...structuredClone(t), id, ...(doc.mode === 'video' ? { start: t.end, end: t.end + length } : { y: Math.min(1, t.y + 0.1) }) })
+    })
+    return set({ textId: id })
+  }
   editVideo(null, (v) => {
     const i = v.clips.findIndex((c) => c.id === itemId)
     if (i >= 0) return void v.clips.splice(i + 1, 0, { ...structuredClone(v.clips[i]), id })

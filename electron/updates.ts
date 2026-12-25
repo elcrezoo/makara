@@ -1,0 +1,29 @@
+import { app } from 'electron'
+import { autoUpdater } from 'electron-updater'
+import type { UpdateState } from './bridge'
+
+/** Yeni sürümler GitHub Releases üzerinden iner. Microsoft Store kendi güncellemesini yaptığı için orada kapalıdır. */
+let tell: (u: UpdateState) => void = () => {}
+const enabled = () => app.isPackaged && !process.windowsStore && !process.env.MAKARA_HOME
+
+export function startUpdates(fn: (u: UpdateState) => void) {
+  tell = fn
+  if (!enabled()) return
+  autoUpdater.autoDownload = true
+  autoUpdater.autoInstallOnAppQuit = true
+  autoUpdater.on('checking-for-update', () => tell({ state: 'checking' }))
+  autoUpdater.on('update-not-available', () => tell({ state: 'none' }))
+  autoUpdater.on('update-available', (i) => tell({ state: 'downloading', version: i.version }))
+  autoUpdater.on('download-progress', (p) => tell({ state: 'downloading', progress: p.percent }))
+  autoUpdater.on('update-downloaded', (i) => tell({ state: 'ready', version: i.version }))
+  autoUpdater.on('error', () => tell({ state: 'error' }))
+  const check = () => void autoUpdater.checkForUpdates().catch(() => {})
+  setTimeout(check, 8000)
+  setInterval(check, 4 * 3600_000)
+}
+
+export async function checkUpdate() {
+  if (!enabled()) return tell({ state: 'none' })
+  await autoUpdater.checkForUpdates().catch(() => {})
+}
+export const installUpdate = () => { if (enabled()) autoUpdater.quitAndInstall() }

@@ -1,10 +1,18 @@
 import { exportVideo, renderStill, videoExportSize } from './engine/exportVideo'
 import { FILTERS } from './engine/looks'
+import { EFFECTS, TRANSITIONS } from './engine/glsl'
+import { ANIMS, LOOPS } from './engine/anim'
+import { SOUNDS, soundFile } from './engine/sounds'
 import { FONTS } from './engine/text'
-import { ASPECT_SIZE, NO_ADJUST, newText, newVideo, type Aspect, type AudioItem, type Clip, type Overlay, type TextLayer, type VideoDoc } from './model'
+import { TEXT_STYLES, applyStyle } from './engine/textStyles'
+import { VOICES } from './engine/voices'
+import { KEYED } from './keys'
+import { listen, markBeats, beatTimes, cutToBeats, placeCaptions } from './actions'
+import { LANGUAGES, SPEECH_MODELS } from './ai'
+import { ASPECT_SIZE, NO_ADJUST, newAudio, newText, newVideo, type Aspect, type AudioItem, type Clip, type Key, type Overlay, type TextLayer, type VideoDoc } from './model'
 import { TEMPLATES, sceneVars } from './scene'
 import {
-  addClips, addOverlay, addScene, addSubtitles, edit, editVideo, editScene, findItem, importPaths, openProject, prepareScenes, remove, reorder, sealHistory,
+  addClips, addOverlay, addScene, addSubtitles, edit, editVideo, editScene, findItem, importBlob, importPaths, openProject, prepareScenes, remove, reorder, sealHistory,
   setMode, split, startProject, undo, useStore,
 } from './store'
 import { overlayEnd, place, videoLength } from './timeline'
@@ -20,20 +28,25 @@ function video(): VideoDoc {
   return get().doc.video!
 }
 
-const ANIMS = ['none', 'fade', 'rise', 'pop', 'slide']
+const ids = (l: { id: string }[]) => l.map((x) => x.id)
+const VISUAL = ids(ANIMS.filter((a) => !a.text))
 type Rule = [number, number] | string[] | 'bool' | 'color' | 'string'
 const LONG = 36000
-const BASE: Record<string, Rule> = { in: [0, LONG], out: [0, LONG], speed: [0.1, 8], volume: [0, 1], quarter: ['0', '1', '2', '3'], flipH: 'bool' }
+const BASE: Record<string, Rule> = { in: [0, LONG], out: [0, LONG], speed: [0.1, 8], volume: [0, 2], voice: ids(VOICES), quarter: ['0', '1', '2', '3'], flipH: 'bool' }
 const RULES = {
-  clip: { ...BASE, fit: ['blur', 'contain', 'cover'], zoom: [1, 3], focusX: [0, 1], focusY: [0, 1], motion: ['none', 'in', 'out', 'left', 'right'] },
-  overlay: { ...BASE, start: [0, LONG], x: [-1, 2], y: [-1, 2], scale: [0.02, 5], rotation: [-360, 360], opacity: [0, 1], enter: ANIMS, exit: ANIMS },
-  audio: { start: [0, LONG], in: [0, LONG], out: [0, LONG], volume: [0, 1], fadeIn: [0, 30], fadeOut: [0, 30] },
+  clip: { ...BASE, fit: ['blur', 'contain', 'cover'], zoom: [1, 4], focusX: [0, 1], focusY: [0, 1], motion: ['none', 'in', 'out', 'left', 'right'] },
+  overlay: { ...BASE, start: [0, LONG], x: [-1, 2], y: [-1, 2], scale: [0.02, 5], rotation: [-360, 360], opacity: [0, 1], enter: VISUAL, exit: VISUAL,
+    blend: ['normal', 'screen', 'multiply', 'overlay', 'lighten', 'darken', 'add', 'difference'] },
+  audio: { start: [0, LONG], in: [0, LONG], out: [0, LONG], volume: [0, 2], voice: ids(VOICES), fadeIn: [0, 30], fadeOut: [0, 30] },
   text: {
-    text: 'string', font: FONTS.map((f) => f.family), size: [0.02, 0.5], color: 'color', style: ['plain', 'shadow', 'box', 'outline'],
-    x: [0, 1], y: [0, 1], start: [0, LONG], end: [0, LONG], enter: [...ANIMS, 'type', 'words'], exit: ANIMS,
+    text: 'string', font: FONTS.map((f) => f.family), size: [0.02, 0.5], color: 'color', align: ['left', 'center', 'right'], spacing: [-0.2, 1], lineHeight: [0.7, 3], upper: 'bool', rotation: [-360, 360], opacity: [0, 1], highlight: 'color',
+    x: [0, 1], y: [0, 1], start: [0, LONG], end: [0, LONG], enter: ids(ANIMS), exit: ids(ANIMS), loop: ids(LOOPS),
   },
 } satisfies Record<string, Record<string, Rule>>
-const KINDS = ['none', 'dissolve', 'black', 'white', 'slide', 'push', 'wipe', 'zoom']
+const KINDS = ['none', ...ids(TRANSITIONS)]
+const EASES = ['smooth', 'linear', 'in', 'out']
+const MASK: Record<string, Rule> = { kind: ['none', 'circle', 'rect', 'split', 'band', 'heart', 'star'], size: [0.05, 2], feather: [0, 1], round: [0, 1], rotation: [-360, 360], invert: 'bool' }
+const CHROMA: Record<string, Rule> = { on: 'bool', color: 'color', similarity: [0, 1], smooth: [0, 1] }
 
 function check(key: string, value: unknown, rule: Rule): unknown {
   const bad = (want: string) => new Error(`${key}: ${want} olmalı, gelen: ${JSON.stringify(value)}`)
@@ -58,6 +71,27 @@ function check(key: string, value: unknown, rule: Rule): unknown {
   return value
 }
 
+function part(name: string, target: object, value: unknown, rules: Record<string, Rule>) {
+  for (const [k, v] of Object.entries(value as Args)) {
+    if (!rules[k]) throw new Error(`${name} içinde ${k} yok. Olanlar: ${Object.keys(rules).join(', ')}`)
+    Object.assign(target, { [k]: check(`${name}.${k}`, v, rules[k]) })
+  }
+}
+
+function keysOf(kind: 'clip' | 'overlay' | 'text', target: object, value: unknown): Key[] {
+  if (!Array.isArray(value)) throw new Error('keys: [{t, ease, ...değerler}] listesi olmalı')
+  const fields: readonly string[] = KEYED[kind]
+  return value.map((k: Args) => {
+    const { t, ease, ...rest } = k
+    const v = Object.fromEntries(fields.map((f) => [f, (target as Record<string, number>)[f]]))
+    for (const [f, x] of Object.entries(rest)) {
+      if (!fields.includes(f)) throw new Error(`keys içinde ${f} kullanılamaz. Olanlar: ${fields.join(', ')}`)
+      v[f] = check(`keys.${f}`, x, (RULES[kind] as Record<string, Rule>)[f]) as number
+    }
+    return { t: check('keys.t', t, [0, LONG]) as number, ease: (ease === undefined ? 'smooth' : check('keys.ease', ease, EASES)) as Key['ease'], v }
+  }).sort((a, b) => a.t - b.t)
+}
+
 /** Yalnızca bilinen alanları, sınırları denetleyerek yazar. */
 function apply(kind: keyof typeof RULES, target: Clip | Overlay | AudioItem | TextLayer, changes: Args) {
   const rules: Record<string, Rule> = RULES[kind]
@@ -76,8 +110,20 @@ function apply(kind: keyof typeof RULES, target: Clip | Overlay | AudioItem | Te
       const { kind: k, duration } = value as Args
       if (k !== undefined) target.transition.kind = check('transition.kind', k, KINDS) as Clip['transition']['kind']
       if (duration !== undefined) target.transition.duration = check('transition.duration', duration, [0.1, 5]) as number
+    } else if (key === 'effects' && 'effects' in target) {
+      if (!Array.isArray(value)) throw new Error('effects: [{id, amount}] listesi olmalı')
+      target.effects = value.map((e: Args) => ({ id: check('effects.id', e.id, ids(EFFECTS)) as string, amount: check('effects.amount', e.amount ?? 60, [0, 100]) as number }))
+    } else if (key === 'mask' && 'mask' in target) part('mask', target.mask, value, MASK)
+    else if (key === 'chroma' && 'chroma' in target) part('chroma', target.chroma, { on: true, ...(value as Args) }, CHROMA)
+    else if (key === 'preset' && kind === 'text') applyStyle(target as TextLayer, check('preset', value, ids(TEXT_STYLES)) as string)
+    else if (key === 'keys' && kind !== 'audio') {
+      // Anahtar kareler, aynı istekteki diğer alanlardan sonra işlenir ki eksik değerler doğru dolsun.
     } else if (rules[key]) t[key] = check(key, value, rules[key])
-    else throw new Error(`${key} bu öğede yok. Olanlar: ${Object.keys(rules).join(', ')}`)
+    else throw new Error(`${key} bu öğede yok. Olanlar: ${[...Object.keys(rules), ...(kind === 'text' ? ['preset', 'keys'] : kind === 'audio' ? [] : ['look', 'effects', 'mask', 'chroma', 'keys'])].join(', ')}`)
+  }
+  if (changes.keys !== undefined && kind !== 'audio') {
+    if (kind === 'clip') (target as Clip).fit = 'cover'
+    t.keys = keysOf(kind, target, changes.keys)
   }
   if ('in' in target) {
     const m = get().media[target.mediaId]
@@ -186,6 +232,44 @@ const tools: Record<string, (a: Args) => unknown> = {
     }
     return { added: n }
   },
+  list_looks: () => {
+    const name = (l: { id: string; name: string }[]) => Object.fromEntries(l.map((x) => [x.id, x.name]))
+    return {
+      transitions: name(TRANSITIONS), effects: name(EFFECTS), textStyles: name(TEXT_STYLES), animations: name(ANIMS), textLoops: name(LOOPS), voices: name(VOICES), sounds: name(SOUNDS),
+      fonts: FONTS.map((f) => f.family), filters: name(FILTERS),
+    }
+  },
+  async add_sound(a) {
+    video()
+    const s = SOUNDS.find((x) => x.id === a.sound)
+    if (!s) throw new Error(`"${a.sound}" sesi yok. Olanlar: ${ids(SOUNDS).join(', ')}`)
+    const start = check('start', a.start, [0, LONG]) as number
+    const volume = a.volume === undefined ? 0.8 : (check('volume', a.volume, [0, 2]) as number)
+    const m = Object.values(get().media).find((x) => x.name === `${s.name}.wav`) ?? (await importBlob(`${s.name}.wav`, soundFile(s.id)))
+    if (!m) throw new Error('Ses eklenemedi.')
+    const item = { ...newAudio(m.id, start, m.duration, volume), fadeOut: 0 }
+    editVideo(null, (v) => { v.audio.push(item) })
+    return { id: item.id }
+  },
+  async transcribe(a) {
+    video()
+    const model = SPEECH_MODELS[a.accurate === false ? 0 : 1].id
+    const language = a.language === undefined ? 'turkish' : a.language === 'auto' ? null : (check('language', a.language, ids(LANGUAGES)) as string)
+    const words = await listen(model, language, a.source === 'all' ? 'all' : 'clips')
+    const style = a.style === undefined ? 'altyazi' : (check('style', a.style, ids(TEXT_STYLES)) as string)
+    const added = a.add === false ? 0 : placeCaptions(words, { style, highlight: a.highlight === undefined ? '#ffd23f' : a.highlight === '' ? '' : (check('highlight', a.highlight, 'color') as string), perLine: (a.perLine as number) ?? 4 })
+    return { words: words.map((w) => ({ ...w, start: round(w.start), end: round(w.end) })), added }
+  },
+  async find_beats(a) {
+    const item = video().audio.find((x) => x.id === a.id)
+    if (!item) throw new Error('Bu kimlikte ses yok.')
+    await markBeats(item)
+    const now = get().doc.video!.audio.find((x) => x.id === a.id)!
+    useStore.setState({ error: null })
+    if (!now.beats.length) throw new Error('Bu seste düzenli bir ritim bulunamadı.')
+    if (a.cut) cutToBeats(now)
+    return { beats: beatTimes(now).map(round), duration: round(videoLength(get().doc.video!)) }
+  },
   update_item(a) {
     const v = video()
     const id = String(a.id)
@@ -273,11 +357,11 @@ const tools: Record<string, (a: Args) => unknown> = {
     const path = String(a.path)
     if (!/\.mp4$/i.test(path)) throw new Error('path .mp4 ile bitmeli.')
     await scenesReady()
-    const short = (a.resolution as 720 | 1080) ?? 1080
-    const fps = (a.fps as 30 | 60) ?? 30
+    const short = (a.resolution as number) ?? 1080
+    const fps = (a.fps as number) ?? 30
     try {
       const blob = await exportVideo(get().doc.video!, get().media, {
-        short, fps, signal: new AbortController().signal, onProgress: (p) => useStore.setState({ busy: `Video kaydediliyor, %${Math.floor(p * 100)}` }),
+        short, fps, quality: 1, signal: new AbortController().signal, onProgress: (p) => useStore.setState({ busy: `Video kaydediliyor, %${Math.floor(p * 100)}` }),
       })
       const saved = await window.desktop!.save(await blob.arrayBuffer(), 'video.mp4', path)
       return { path: saved, size: videoExportSize(v, short), fps, duration: round(videoLength(v)), bytes: blob.size }

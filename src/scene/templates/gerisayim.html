@@ -1,0 +1,25 @@
+<!doctype html>
+<html data-name="Geri sayım" data-seconds="4" data-poster="0.4" data-composition-variables='[
+ {"id":"kac","type":"number","label":"Kaçtan","default":"3"},
+ {"id":"son","type":"text","label":"Sonunda","default":"Başla!"},
+ {"id":"zemin","type":"color","label":"Zemin","default":"#d8d2c2"},
+ {"id":"yazi","type":"color","label":"Yazı rengi","default":"#221d18"}]'>
+<style>
+body{margin:0;height:100vh;overflow:hidden;background:var(--zemin);color:var(--yazi);display:grid;place-items:center}
+svg{position:absolute;inset:0;width:100%;height:100%}
+b{position:relative;font:400 46vmin/1 'Archivo Black';letter-spacing:-.05em;text-align:center}
+</style>
+<body><svg><path id="p" fill="var(--yazi)" opacity=".16"/><g fill="none" stroke="var(--yazi)" stroke-width="3"><circle id="a"/><circle id="b"/><path id="c"/></g></svg><b></b>
+<script>
+const n=Math.max(1,Math.min(20,Math.round(Number(makara.vars.kac)||3))),each=makara.duration/(n+1),W=makara.width,H=makara.height,x=W/2,y=H/2,m=Math.min(W,H),R=Math.hypot(W,H)
+const q=(i)=>document.getElementById(i),t=document.querySelector('b')
+for(const [i,r] of [['a',.36],['b',.4]]){q(i).setAttribute('cx',x);q(i).setAttribute('cy',y);q(i).setAttribute('r',m*r)}
+q('c').setAttribute('d',`M0 ${y}H${W}M${x} 0V${H}`)
+makara.onFrame(({time})=>{
+  const i=Math.min(n,Math.floor(time/each)),k=(time-i*each)/each,end=i===n
+  t.textContent=end?makara.vars.son:n-i;t.style.fontSize=end?Math.min(46,120/makara.vars.son.length)+'vmin':''
+  document.querySelector('svg').style.display=end?'none':''
+  const g=k*Math.PI*2;q('p').setAttribute('d',`M${x} ${y}V${y-R}A${R} ${R} 0 ${k>.5?1:0} 1 ${x+Math.sin(g)*R} ${y-Math.cos(g)*R}Z`)
+  t.style.transform=end?`scale(${.6+.4*makara.spring(time-i*each,{stiffness:220,damping:13})})`:`translate(${Math.sin(time*61)*.3}vmin,${Math.cos(time*47)*.3}vmin)`
+})
+</script></body></html>

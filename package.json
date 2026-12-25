@@ -1,7 +1,7 @@
 {
   "name": "makara",
-  "version": "0.2.0",
-  "description": "Video ve fotoğraf düzenleme uygulaması",
+  "version": "0.3.0",
+  "description": "Video ve fotoğraf düzenleyici",
   "scripts": {
     "dev": "node scripts/varliklar.mjs && vite",
     "build": "node scripts/varliklar.mjs && tsc --noEmit && vite build",
@@ -10,7 +10,8 @@
     "dist": "npm run build:desktop && electron-builder",
     "test": "vitest run tests/unit",
     "test:e2e": "node tests/e2e/run.mjs",
-    "test:desktop": "node tests/e2e/desktop.mjs"
+    "test:desktop": "node tests/e2e/desktop.mjs",
+    "store": "npm run build:desktop && electron-builder --win appx --config.appx.applicationId=Makara"
   },
   "devDependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
@@ -59,7 +60,7 @@
   "main": "dist-electron/main.cjs",
   "author": "Enes",
   "build": {
-    "appId": "com.elcrezoo.makaraedit",
+    "appId": "com.elcrezoo.makara",
     "productName": "Makara",
     "directories": {
       "output": "release",
@@ -90,8 +91,27 @@
       "language": "1055",
       "installerLanguages": [
         "tr_TR"
-      ]
+      ],
+      "guid": "8330f5f0-f839-54c7-92e7-0dec9c1f1936",
+      "installerHeaderIcon": "build/icon.ico",
+      "installerSidebar": "build/yan.bmp",
+      "uninstallerSidebar": "build/yan.bmp"
     },
-    "publish": null
+    "publish": {
+      "provider": "github",
+      "owner": "elcrezoo",
+      "repo": "makara"
+    },
+    "appx": {
+      "identityName": "elcrezoo.Makara",
+      "publisher": "CN=00000000-0000-0000-0000-000000000000",
+      "publisherDisplayName": "elcrezoo",
+      "displayName": "Makara",
+      "backgroundColor": "#d6281f",
+      "languages": [
+        "tr-TR"
+      ],
+      "showNameOnTiles": true
+    }
   }
 }

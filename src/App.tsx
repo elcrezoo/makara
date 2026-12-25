@@ -1,39 +1,32 @@
-import { Bot, Clapperboard, Crop, Download, FolderOpen, ImagePlus, Music2, Redo2, Scissors, SlidersHorizontal, Sparkles, Type, Undo2, X } from 'lucide-react'
+import { Bot, Download, FolderOpen, ImagePlus, Redo2, Settings, SlidersHorizontal, Undo2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import type { Look } from './model'
-import {
-  addToVideo, checkRestore, closeProject, deleteSelected, editClip, editOverlay, editPhoto, editVideo, findItem, openFiles, redo, replacePhoto,
-  sealHistory, setMode, split, undo, useStore, type Tab,
-} from './store'
-import { clipAt, videoLength } from './timeline'
-import { Choice, FileButton } from './ui/controls'
+import { addToVideo, checkRestore, closeProject, deleteSelected, duplicate, openFiles, redo, replacePhoto, sealHistory, setMode, split, undo, useStore } from './store'
+import { videoLength } from './timeline'
 import { AgentDialog } from './ui/AgentDialog'
+import { Choice, FileButton } from './ui/controls'
 import { ExportDialog } from './ui/ExportDialog'
 import { Home } from './ui/Home'
-import { AdjustPanel, AudioPanel, ClipPanel, CropPanel, FilterPanel, OverlayPanel, TextPanel } from './ui/Panels'
+import { Inspector, toggleKey } from './ui/Inspector'
+import { Library } from './ui/Library'
+import { Logo } from './ui/Logo'
 import { PhotoStage } from './ui/PhotoStage'
-import { ScenePanel } from './ui/ScenePanel'
+import { SettingsDialog, UpdateButton } from './ui/SettingsDialog'
 import { Timeline, togglePlay } from './ui/Timeline'
 import { VideoStage } from './ui/VideoStage'
 
-const TABS: Record<Tab, [string, typeof Crop]> = {
-  filter: ['Filtre', Sparkles], adjust: ['Renk', SlidersHorizontal], crop: ['Kırp', Crop],
-  clip: ['Klip', Scissors], text: ['Yazı', Type], audio: ['Ses', Music2], scene: ['Sahne', Clapperboard],
-}
-const PHOTO_TABS: Tab[] = ['filter', 'adjust', 'crop', 'text']
-const VIDEO_TABS: Tab[] = ['filter', 'adjust', 'clip', 'text', 'audio', ...(window.desktop ? ['scene' as const] : [])]
+type Dialog = 'agent' | 'export' | 'settings' | null
 
 export function App() {
-  const { doc, past, future, busy, error, media, project } = useStore()
-  const [agent, setAgent] = useState(false)
-  const [exporting, setExporting] = useState(false)
+  const { doc, past, future, busy, job, error, media, project, pane } = useStore()
+  const [dialog, setDialog] = useState<Dialog>(null)
   const [over, setOver] = useState(false)
   const photo = doc.mode === 'photo' ? doc.photo : null
   const v = doc.video
   // Masaüstünde boş videoya sahneyle de başlanabilir.
-  const video = doc.mode === 'video' && v && (window.desktop || v.clips.length || v.overlays.length) ? v : null
+  const video = doc.mode === 'video' && v && (window.desktop || v.clips.length || v.overlays.length || v.library.length) ? v : null
   const started = !!doc.photo || !!doc.video
-  useShortcuts()
+  const canSave = !!photo || !!(video && videoLength(video))
+  useShortcuts(() => canSave && setDialog('export'))
   useEffect(() => void checkRestore(), [])
 
   const drop = (files: File[]) => {
@@ -44,119 +37,85 @@ export function App() {
 
   return (
     <div
-      className="app" data-mode={doc.mode}
+      className="app" data-mode={doc.mode} data-pane={pane}
       onDragOver={(e) => { e.preventDefault(); setOver(true) }}
       onDragLeave={(e) => e.currentTarget.contains(e.relatedTarget as Node) || setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); drop([...e.dataTransfer.files]) }}
     >
       <header>
-        {project && <button className="btn icon" onClick={() => void closeProject()} aria-label="Projeler" title="Projeler"><FolderOpen /></button>}
+        <Logo />
         <h1>{project?.name ?? 'Makara'}</h1>
+        {project && <button className="btn" onClick={() => void closeProject()}><FolderOpen /><span>Projeler</span></button>}
+        {started && <Choice label="Bölüm" hideLabel value={doc.mode} onChange={setMode} options={[{ value: 'photo', label: 'Fotoğraf' }, { value: 'video', label: 'Video' }]} />}
+        <span className="spacer" />
+        <UpdateButton />
+        {photo && <FileButton accept="image/*" className="btn" onFiles={(f) => void replacePhoto(f)}><ImagePlus /><span>Başka fotoğraf</span></FileButton>}
         {started && (
           <>
-            <Choice label="Bölüm" hideLabel value={doc.mode} onChange={setMode} options={[{ value: 'photo', label: 'Fotoğraf' }, { value: 'video', label: 'Video' }]} />
-            <span className="spacer" />
-            {photo && <FileButton accept="image/*" className="btn" onFiles={(f) => void replacePhoto(f)}><ImagePlus /><span>Başka fotoğraf</span></FileButton>}
             <button className="btn icon" onClick={undo} disabled={!past.length} aria-label="Geri al" title="Geri al (Ctrl+Z)"><Undo2 /></button>
             <button className="btn icon" onClick={redo} disabled={!future.length} aria-label="Yinele" title="Yinele (Ctrl+Shift+Z)"><Redo2 /></button>
-            <button className="btn primary" disabled={!photo && !(video && videoLength(video))} onClick={() => setExporting(true)}><Download />Kaydet</button>
+            {(photo || video) && <button className="btn icon only-narrow" aria-pressed={pane === 'inspect'} onClick={() => useStore.setState({ pane: pane === 'inspect' ? 'lib' : 'inspect' })} aria-label="Ayarlar paneli"><SlidersHorizontal /></button>}
           </>
         )}
-        {window.desktop && !started && <span className="spacer" />}
-        {window.desktop && <button className="btn icon" onClick={() => setAgent(true)} aria-label="Yapay zekâ ile düzenle" title="Yapay zekâ ile düzenle"><Bot /></button>}
+        {window.desktop && <button className="btn icon" onClick={() => setDialog('agent')} aria-label="Yapay zekâ ile düzenle" title="Yapay zekâ ile düzenle"><Bot /></button>}
+        <button className="btn icon" onClick={() => setDialog('settings')} aria-label="Uygulama ayarları" title="Uygulama ayarları"><Settings /></button>
+        {started && <button className="btn primary" disabled={!canSave} onClick={() => setDialog('export')} title="Kaydet (Ctrl+S)"><Download />Kaydet</button>}
       </header>
 
+      {(photo || video) && <Library />}
       {photo && media[photo.mediaId] ? <PhotoStage photo={photo} media={media[photo.mediaId]} />
         : video ? <VideoStage video={video} />
         : <Home mode={started ? doc.mode : null} />}
-      {(photo || video) && <Side />}
+      {(photo || video) && <Inspector />}
       {video && <Timeline video={video} />}
 
       {over && <div className="dropping">{video ? 'Videoya eklemek için bırak' : 'Açmak için bırak'}</div>}
-      {busy && <div className="toast" role="status">{busy}</div>}
+      {busy ? <div className="toast" role="status"><Logo />{busy}</div>
+        : job && <div className="toast job" role="status"><Logo /><span>{job.label}<progress max={1} value={job.progress || undefined} /></span></div>}
       {error && (
         <div className="toast error" role="alert">
           <span>{error}</span>
           <button className="btn icon" aria-label="Kapat" onClick={() => useStore.setState({ error: null })}><X /></button>
         </div>
       )}
-      {agent && <AgentDialog onClose={() => setAgent(false)} />}
-      {exporting && <ExportDialog onClose={() => setExporting(false)} />}
+      {dialog === 'agent' && <AgentDialog onClose={() => setDialog(null)} />}
+      {dialog === 'export' && <ExportDialog onClose={() => setDialog(null)} />}
+      {dialog === 'settings' && <SettingsDialog onClose={() => setDialog(null)} />}
     </div>
   )
 }
 
-function Side() {
-  const { doc, tab, itemId, media } = useStore()
-  const underPlayhead = useStore((s) => (s.doc.video ? clipAt(s.doc.video.clips, s.time)?.clip.id : null))
-  const v = doc.mode === 'video' ? doc.video! : null
-  const tabs = v ? VIDEO_TABS : PHOTO_TABS
-  const active = tabs.includes(tab) ? tab : tabs[0]
-  const picked = v && findItem(v, itemId)
-  const audio = v?.audio.find((a) => a.id === itemId) ?? null
-  const layer = v?.overlays.find((o) => o.id === itemId) ?? null
-  const clip = v && !layer ? v.clips.find((c) => c.id === itemId) ?? v.clips.find((c) => c.id === underPlayhead) ?? v.clips[0] ?? null : null
-  const target = v ? layer ?? clip : doc.photo!
-  const m = target && media[target.mediaId]
-  const onLook = (key: string | null, fn: (l: Look) => void) => {
-    if (layer) editOverlay(key && `${key}-${layer.id}`, layer.id, (o) => fn(o.look))
-    else if (clip) editClip(key && `${key}-${clip.id}`, clip.id, (c) => fn(c.look))
-    else editPhoto(key, (p) => fn(p.look))
-  }
-  const onAll = clip && v!.clips.length > 1
-    ? () => editVideo(null, (d) => { for (const c of d.clips) c.look = structuredClone(clip.look) })
-    : undefined
-  const needs = active === 'filter' || active === 'adjust' || active === 'clip'
-
-  return (
-    <aside className="side">
-      <nav role="tablist" aria-label="Araçlar">
-        {tabs.map((t) => {
-          const [label, Icon] = TABS[t]
-          return <button key={t} role="tab" aria-selected={t === active} onClick={() => useStore.setState({ tab: t })}><Icon />{label}</button>
-        })}
-      </nav>
-      <div className="panel" role="tabpanel" aria-label={TABS[active][0]}>
-        {needs && !m && <p className="hint">{target ? 'Sahne hazırlanıyor.' : 'Önce videoya bir klip veya sahne ekle.'}</p>}
-        {active === 'filter' && m && <FilterPanel media={m} look={target.look} onChange={onLook} onAll={onAll} />}
-        {active === 'adjust' && m && <AdjustPanel look={target.look} onChange={onLook} onAll={onAll} />}
-        {active === 'crop' && <CropPanel photo={doc.photo!} media={m!} />}
-        {active === 'clip' && m && layer && <OverlayPanel item={layer} media={m} />}
-        {active === 'clip' && m && clip && <ClipPanel clip={clip} media={m} first={clip.id === v!.clips[0].id} />}
-        {active === 'text' && <TextPanel texts={v ? v.texts : doc.photo!.texts} length={v ? videoLength(v) : undefined} />}
-        {active === 'audio' && <AudioPanel video={v!} media={media} item={audio} />}
-        {active === 'scene' && <ScenePanel video={v!} sceneId={picked && v!.scenes[picked.mediaId] ? picked.mediaId : null} />}
-      </div>
-    </aside>
-  )
+const seek = (time: number) => {
+  const v = useStore.getState().doc.video
+  if (v) useStore.setState({ playing: false, time: Math.min(videoLength(v), Math.max(0, time)) })
 }
 
-function useShortcuts() {
+function useShortcuts(onSave: () => void) {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement
       if (document.querySelector('dialog[open]')) return
-      const typing = el.matches('textarea, input:not([type=range]):not([type=checkbox]):not([type=color])')
-      const mod = e.ctrlKey || e.metaKey
-      if (mod && !typing && e.key.toLowerCase() === 'z') {
-        e.preventDefault()
-        if (e.shiftKey) redo()
-        else undo()
-      } else if (mod && !typing && e.key.toLowerCase() === 'y') {
-        e.preventDefault()
-        redo()
-      } else if (typing || mod) return
-      else if (e.key === 'Delete' || e.key === 'Backspace') deleteSelected()
-      else if (useStore.getState().doc.mode !== 'video') return
-      else if (e.key === ' ' && !el.matches('button')) {
-        e.preventDefault()
-        togglePlay()
-      } else if (e.key.toLowerCase() === 's') split()
-      else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !el.matches('input')) {
-        const { doc, time } = useStore.getState()
-        const d = (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 1 : 1 / 30)
-        if (doc.video) useStore.setState({ playing: false, time: Math.min(videoLength(doc.video), Math.max(0, time + d)) })
+      const typing = el.matches('textarea, select, input:not([type=range]):not([type=checkbox]):not([type=color])')
+      const k = e.key.toLowerCase()
+      const run = (fn: () => void) => { e.preventDefault(); fn() }
+      if (e.ctrlKey || e.metaKey) {
+        if (k === 's') return run(onSave)
+        if (typing) return
+        if (k === 'z') return run(e.shiftKey ? redo : undo)
+        if (k === 'y') return run(redo)
+        if (k === 'd') return run(duplicate)
+        return
       }
+      if (typing) return
+      if (e.key === 'Delete' || e.key === 'Backspace') return deleteSelected()
+      const { doc, time } = useStore.getState()
+      if (doc.mode !== 'video' || !doc.video) return
+      if (e.key === ' ' && !el.matches('button')) run(togglePlay)
+      else if (k === 's') split()
+      else if (k === 'k') toggleKey()
+      else if (e.key === 'Home') run(() => seek(0))
+      else if (e.key === 'End') run(() => seek(Infinity))
+      else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !el.matches('input, [role=tab]')) seek(time + (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 1 : 1 / 30))
     }
     addEventListener('keydown', key)
     addEventListener('pointerup', sealHistory)
@@ -166,5 +125,5 @@ function useShortcuts() {
       removeEventListener('pointerup', sealHistory)
       removeEventListener('change', sealHistory)
     }
-  }, [])
+  })
 }

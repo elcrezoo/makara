@@ -1,6 +1,8 @@
 /** Arayüz ile masaüstü kabuğu arasındaki sözleşme. */
-export type ProjectInfo = { dir: string; name: string; savedAt: number }
+export type ProjectInfo = { dir: string; name: string; savedAt: number; cover?: string }
 export type AgentInfo = { command: string; args: string[]; env: Record<string, string> }
+
+export type UpdateState = { state: 'checking' | 'none' | 'downloading' | 'ready' | 'error'; version?: string; progress?: number }
 
 export type Desktop = {
   pathOf(file: File): string
@@ -9,7 +11,18 @@ export type Desktop = {
   listProjects(): Promise<ProjectInfo[]>
   createProject(name: string): Promise<ProjectInfo>
   readProject(dir: string): Promise<unknown>
-  writeProject(dir: string, data: unknown): Promise<void>
+  /** `cover`: projeler listesindeki resim, JPEG veri adresi. */
+  writeProject(dir: string, data: unknown, cover: string | null): Promise<void>
+  /** Proje klasöründeki `medya` içine yazar, tam yolunu döndürür. */
+  addFile(dir: string, name: string, data: ArrayBuffer): Promise<string>
+  renameProject(dir: string, name: string): Promise<ProjectInfo>
+  /** Projeyi geri dönüşüm kutusuna taşır. */
+  trashProject(dir: string): Promise<void>
+  appInfo(): Promise<{ version: string; store: boolean }>
+  setTheme(dark: boolean): Promise<void>
+  checkUpdate(): Promise<void>
+  installUpdate(): Promise<void>
+  onUpdate(fn: (u: UpdateState) => void): void
   /** Kayıt yeri sorar ve dosyayı yazar. Kullanıcı vazgeçerse null. */
   save(data: ArrayBuffer, name: string, path?: string): Promise<string | null>
   reveal(path: string): Promise<void>

@@ -4,11 +4,30 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#e3e3e3" />
-    <link rel="icon" href="./icon.svg" />
+    <link rel="icon" href="/icon.svg" />
+    <link rel="stylesheet" href="/fonts/fonts.css" />
     <title>Makara</title>
+    <style>
+      #acilis { position: fixed; inset: 0; z-index: 99; display: grid; place-content: center; justify-items: center; gap: 26px; background: #d6281f; color: #fff; transition: opacity 0.22s cubic-bezier(0.23, 1, 0.32, 1); -webkit-app-region: drag; }
+      #acilis[data-done] { opacity: 0; pointer-events: none; }
+      #acilis svg { width: 168px; height: 168px; overflow: visible; }
+      #acilis g { transform-origin: 28px 32px; animation: sar 1.1s cubic-bezier(0.77, 0, 0.175, 1) both; }
+      #acilis .serit { transform-origin: 28px 60px; animation: ac 0.9s 0.12s cubic-bezier(0.23, 1, 0.32, 1) both; }
+      #acilis b { font: 400 44px/1 'Archivo Black', sans-serif; letter-spacing: -0.03em; }
+      @keyframes sar { from { transform: rotate(-216deg); } }
+      @keyframes ac { from { transform: scaleX(0.05); } }
+      @media (prefers-reduced-motion: reduce) { #acilis * { animation: none; } }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="acilis" aria-hidden="true">
+      <svg viewBox="0 0 64 64">
+        <path class="serit" fill="#fff" fill-rule="evenodd" d="M28 52h200v8H28zM46 54h4v4h-4zM55 54h4v4h-4zM64 54h4v4h-4zM73 54h4v4h-4zM82 54h4v4h-4zM91 54h4v4h-4zM100 54h4v4h-4zM109 54h4v4h-4zM118 54h4v4h-4zM127 54h4v4h-4zM136 54h4v4h-4zM145 54h4v4h-4zM154 54h4v4h-4zM163 54h4v4h-4zM172 54h4v4h-4zM181 54h4v4h-4zM190 54h4v4h-4zM199 54h4v4h-4zM208 54h4v4h-4zM217 54h4v4h-4z" />
+        <g><path fill="#fff" fill-rule="evenodd" d="M28 4a28 28 0 1 1 0 56a28 28 0 0 1 0-56ZM28 9.500a6 6 0 1 0 0 12a6 6 0 0 0 0-12ZM43.700 20.900a6 6 0 1 0 0 12a6 6 0 0 0 0-12ZM37.700 39.400a6 6 0 1 0 0 12a6 6 0 0 0 0-12ZM18.300 39.400a6 6 0 1 0 0 12a6 6 0 0 0 0-12ZM12.300 20.900a6 6 0 1 0 0 12a6 6 0 0 0 0-12ZM28 28.800a3.200 3.200 0 1 0 0 6.400a3.200 3.200 0 0 0 0-6.400Z" /></g>
+      </svg>
+      <b>Makara</b>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

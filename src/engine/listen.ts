@@ -5,12 +5,12 @@ import { openInput, type Media } from './media'
 export const PEAKS = 50
 
 /** Dosyanın sesini tek kanala indirip parça parça verir. */
-async function eachMono(m: Media, fn: (data: Float32Array, at: number, rate: number) => void, from = 0, to = Infinity) {
+async function eachMono(m: Media, fn: (data: Float32Array, at: number, rate: number) => void) {
   const input = openInput(m)
   try {
     const track = await input.getPrimaryAudioTrack()
     if (!track || !(await track.canDecode())) return false
-    for await (const { buffer, timestamp } of new AudioBufferSink(track).buffers(from, to)) {
+    for await (const { buffer, timestamp } of new AudioBufferSink(track).buffers()) {
       const out = new Float32Array(buffer.length)
       for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
         const d = buffer.getChannelData(ch)
@@ -42,31 +42,6 @@ export function peaksOf(m: Media): Promise<Float32Array> {
     cache.set(key, p)
   }
   return p
-}
-
-/** Konuşma tanıma için 16 kHz tek kanal ses. */
-export async function speechOf(m: Media, from: number, to: number): Promise<Float32Array> {
-  const RATE = 16000
-  const out = new Float32Array(Math.ceil((to - from) * RATE))
-  const count = new Uint16Array(out.length)
-  await eachMono(m, (d, at, rate) => {
-    if (rate < RATE) {
-      const first = Math.ceil((at - from) * RATE)
-      for (let k = Math.max(0, first); k < out.length; k++) {
-        const x = (from + k / RATE - at) * rate
-        const i = Math.floor(x)
-        if (i >= d.length) break
-        if (i >= 0) { out[k] = d[i] + ((d[i + 1] ?? d[i]) - d[i]) * (x - i); count[k] = 1 }
-      }
-      return
-    }
-    for (let i = 0; i < d.length; i++) {
-      const k = Math.floor((at - from + i / rate) * RATE)
-      if (k >= 0 && k < out.length) { out[k] += d[i]; count[k]++ }
-    }
-  }, from, to)
-  for (let i = 0; i < out.length; i++) if (count[i] > 1) out[i] /= count[i]
-  return out
 }
 
 /** Ses yükselmelerinden vuruş aralığını ve başlangıcını bulur, düzenli vuruşları döndürür. */

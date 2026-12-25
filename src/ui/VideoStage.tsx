@@ -52,7 +52,7 @@ export function VideoStage({ video }: { video: VideoDoc }) {
   useEffect(() => player.current?.invalidate(), [fonts])
 
   return (
-    <div className="stage" ref={wrap} onPointerDown={() => useStore.setState({ textId: null })}>
+    <div className="stage" ref={wrap} onPointerDown={() => useStore.setState({ textId: null, itemId: null })}>
       <div className="frame" style={{ width: vw, height: vh }}>
         <canvas ref={canvas} aria-label="Video önizlemesi" role="img" />
         <SceneProgress />
@@ -68,7 +68,7 @@ function VisibleTexts({ video, width, height, fonts }: { video: VideoDoc; width:
   return (
     <>
       <LayerOverlay video={video} time={time} width={width} height={height} />
-      <TextOverlay texts={video.texts.filter((t) => time >= t.start - 0.001 && time < t.end + 0.001)} width={width} height={height} fonts={fonts} />
+      <TextOverlay texts={video.texts.filter((t) => time >= t.start - 0.001 && time < t.end + 0.001)} width={width} height={height} fonts={fonts} time={time} />
     </>
   )
 }

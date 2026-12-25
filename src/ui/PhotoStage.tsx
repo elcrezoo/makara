@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { drawTexts } from '../engine/compose'
+import { drawTexts, withEffects } from '../engine/compose'
 import { croppedSize, orientedSize } from '../engine/geometry'
 import type { Media } from '../engine/media'
 import { renderer } from '../engine/renderer'
@@ -16,7 +16,7 @@ export function PhotoStage({ photo, media }: { photo: PhotoDoc; media: Media }) 
   const wrap = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const [cw, ch] = useSize(wrap)
-  const cropping = useStore((s) => s.tab === 'crop')
+  const cropping = useStore((s) => s.lib === 'crop')
   const [compare, setCompare] = useState(false)
   const fonts = useFonts(photo.texts)
 
@@ -35,7 +35,8 @@ export function PhotoStage({ photo, media }: { photo: PhotoDoc; media: Media }) 
     c.height = Math.round(vh * dpr)
     const g = cropping ? { ...photo.geometry, crop: { x: 0, y: 0, w: 1, h: 1 } } : photo.geometry
     const ctx = c.getContext('2d')!
-    ctx.drawImage(renderer().render(media.preview!, media.width, media.height, c.width, c.height, g, compare ? PLAIN : photo.look), 0, 0)
+    const img = renderer().render(media.preview!, media.width, media.height, c.width, c.height, g, compare ? PLAIN : photo.look)
+    ctx.drawImage(withEffects(img, cropping || compare ? [] : photo.effects), 0, 0)
     if (!cropping && !compare) drawTexts(ctx, photo.texts)
   }, [photo, media, cropping, compare, vw, vh, cw, fonts])
 

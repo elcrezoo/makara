@@ -1,4 +1,4 @@
-import { Code, Plus } from 'lucide-react'
+import { Code } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ASPECT_SIZE, type Scene, type VideoDoc } from '../model'
 import { TEMPLATES, buildScene, sceneVars, type SceneVar } from '../scene'
@@ -46,23 +46,12 @@ function Live({ scene, video, poster, play }: { scene: Pick<Scene, 'html' | 'var
   )
 }
 
-export function ScenePanel({ video, sceneId }: { video: VideoDoc; sceneId: string | null }) {
-  const scene = sceneId ? video.scenes[sceneId] : undefined
+/** Hazır sahneler; üzerine gelince oynar. */
+export function SceneGallery({ video }: { video: VideoDoc }) {
   const [over, setOver] = useState<string | null>(null)
-  const [editing, setEditing] = useState(false)
-  if (scene) {
-    return (
-      <>
-        <button className="btn wide" onClick={() => useStore.setState({ itemId: null })}><Plus />Başka sahne ekle</button>
-        <SceneForm key={scene.id} scene={scene} />
-        <button className="btn wide" onClick={() => setEditing(true)}><Code />HTML kodunu düzenle</button>
-        {editing && <CodeDialog scene={scene} video={video} onClose={() => setEditing(false)} />}
-      </>
-    )
-  }
   return (
     <>
-      <div className="sheet scenes" role="group" aria-label="Sahne şablonları">
+      <div className="tiles two scenes" role="group" aria-label="Sahne şablonları">
         {TEMPLATES.map((t) => (
           <button key={t.id} onClick={() => addTemplate(t.id)} onPointerEnter={() => setOver(t.id)} onPointerLeave={() => setOver(null)} onFocus={() => setOver(t.id)} onBlur={() => setOver(null)}>
             <Live scene={{ html: t.html, vars: NONE, duration: t.seconds }} video={video} poster={t.poster} play={over === t.id} />
@@ -71,6 +60,18 @@ export function ScenePanel({ video, sceneId }: { video: VideoDoc; sceneId: strin
         ))}
       </div>
       <button className="btn wide" onClick={() => addScene({ name: 'Kendi sahnem', html: BLANK, vars: {}, duration: 3 }, 'main')}><Code />HTML ile kendi sahneni yaz</button>
+    </>
+  )
+}
+
+/** Seçili sahnenin metin, renk ve fotoğrafları. */
+export function SceneSettings({ video, scene }: { video: VideoDoc; scene: Scene }) {
+  const [editing, setEditing] = useState(false)
+  return (
+    <>
+      <SceneForm key={scene.id} scene={scene} />
+      <button className="btn wide" onClick={() => setEditing(true)}><Code />HTML kodunu düzenle</button>
+      {editing && <CodeDialog scene={scene} video={video} onClose={() => setEditing(false)} />}
     </>
   )
 }
