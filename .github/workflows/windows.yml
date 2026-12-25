@@ -19,7 +19,7 @@ jobs:
       run:
         shell: bash
     env:
-      VERSION: 1.4.${{ github.run_number }}
+      VERSION: 1.5.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

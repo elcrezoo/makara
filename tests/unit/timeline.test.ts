@@ -4,7 +4,7 @@ import { findBeats } from '../../src/engine/listen'
 import { addKey, removeKey, setKeyed, splitKeys, valueAt } from '../../src/keys'
 import { newAudio, newClip, newOverlay, newVideo, upgradeDoc, type Doc } from '../../src/model'
 import {
-  clipAt, clipLength, clipsAt, fitToBeats, formatTime, gainAt, moveClip, overlayEnd, parseSubtitles, place, sounds, sourceTime, splitAt, splitItem, trimClip, trimItem, videoLength,
+  DUCK_RATE, clipAt, clipLength, clipsAt, cutSilence, duckCurve, fitToBeats, formatTime, gainAt, moveClip, overlayEnd, parseSubtitles, place, sounds, sourceTime, splitAt, splitItem, trimClip, trimItem, videoLength,
 } from '../../src/timeline'
 
 const a = { ...newClip('a', 'video', 10), id: 'a' }
@@ -157,5 +157,30 @@ describe('altyazı satırları', () => {
     expect(lines.map((l) => l.text)).toEqual(['Merhaba dünya.', 'Bugün hava', 'çok güzel'])
     expect(lines[1].words[1].t).toBeCloseTo(0.3)
     for (let i = 1; i < lines.length; i++) expect(lines[i - 1].end).toBeLessThanOrEqual(lines[i].start)
+  })
+})
+
+describe('sessizlik ve kısılma', () => {
+  const RATE = 50
+  const wave = (loud: [number, number][], n: number) => Float32Array.from({ length: n * RATE }, (_, i) => (loud.some(([s, e]) => i / RATE >= s && i / RATE < e) ? 0.5 : 0.002))
+  it('uzun sessizlikleri atar, kısa duraklamaları bırakır', () => {
+    const c = { ...newClip('a', 'video', 10), id: 'a', transition: { kind: 'dissolve', duration: 0.5 } }
+    const parts = cutSilence(c, wave([[1, 3], [3.3, 4], [7, 9]], 10), RATE)!
+    expect(parts.map((p) => [p.in, p.out].map((v) => Math.round(v * 100) / 100))).toEqual([[0.88, 4.12], [6.88, 9.12]])
+    expect(parts.map((p) => p.transition.kind)).toEqual(['dissolve', 'none'])
+    expect(parts[0].id).toBe('a')
+  })
+  it('atılacak sessizlik yoksa klibe dokunmaz', () => {
+    const c = newClip('a', 'video', 4)
+    expect(cutSilence(c, wave([[0, 4]], 4), RATE)).toBeNull()
+    expect(cutSilence(c, new Float32Array(200), RATE)).toBeNull()
+  })
+  it('müzik, konuşma sürerken kısılır ve sonra yumuşakça açılır', () => {
+    const v = { ...newVideo('16:9'), clips: [newClip('ses', 'video', 10)], audio: [{ ...newAudio('muzik', 0, 10), duck: 0.8 }] }
+    const curve = duckCurve(sounds(v), (id) => (id === 'ses' ? wave([[3, 4], [4.5, 5]], 10) : wave([[0, 10]], 10)), RATE, 10)
+    const at = (t: number) => curve[Math.round(t * DUCK_RATE)]
+    expect([at(1), at(3.5), at(4.3), at(8)]).toEqual([0, 1, 1, 0])
+    expect(at(5.15)).toBeGreaterThan(0)
+    expect(at(5.15)).toBeLessThan(1)
   })
 })

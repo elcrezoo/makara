@@ -1,5 +1,6 @@
 import type { PhotoDoc } from '../model'
 import { drawTexts, withEffects } from './compose'
+import { drawStrokes } from './draw'
 import { drawBorder } from './frames'
 import { croppedSize } from './geometry'
 import type { Media } from './media'
@@ -34,6 +35,7 @@ export async function exportPhoto(p: PhotoDoc, m: Media, format: PhotoFormat, qu
     src = await createImageBitmap(src, { resizeWidth: Math.floor(src.width * s), resizeHeight: Math.floor(src.height * s), resizeQuality: 'high' })
   }
   ctx.drawImage(withEffects(r.render(src, m.width, m.height, W, H, p.geometry, p.look), p.effects), 0, 0)
+  drawStrokes(ctx, p.strokes)
   drawBorder(ctx, p.frame)
   drawTexts(ctx, p.texts)
   const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, `image/${format}`, quality / 100))

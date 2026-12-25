@@ -180,6 +180,117 @@ const steps = {
     assert.notDeepEqual(await edge(), [255, 255, 255])
     await other.close()
   },
+  async 'sessizlik kesilir, video ters oynar, müzik kısılır, yer gizlenir'() {
+    await fresh(async (p, open) => {
+      const b = (name) => p.getByRole('button', { name, exact: true })
+      await open(['konusma.mp4'])
+      const clock = (t) => p.locator('.clock').getByText(`/ ${t}`).waitFor({ timeout: 60000 })
+      await b('Tersten oynat').click()
+      const job = p.locator('.toast.job')
+      await job.waitFor()
+      await job.waitFor({ state: 'detached', timeout: 60000 })
+      await clock('0:06,0')
+      await p.waitForTimeout(500)
+      const rgb = await p.locator('.frame canvas').evaluate((c) => [...c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data])
+      assert.ok(rgb[2] > 180 && rgb[0] < 60, `ters videonun başı mavi olmalı: ${rgb}`)
+
+      await p.getByRole('tab', { name: 'Ses', exact: true }).click()
+      const [c] = await Promise.all([p.waitForEvent('filechooser'), b('Müzik veya ses ekle').click()])
+      await c.setFiles(file('muzik.mp3'))
+      await p.getByRole('slider', { name: 'Başka ses varken kısıl' }).fill('90')
+      await b('Kaydet').click()
+      const dialog = p.getByRole('dialog')
+      const [d] = await Promise.all([p.waitForEvent('download', { timeout: 120000 }), dialog.getByRole('button', { name: 'Kaydet' }).click()])
+      const f = out + 'kisik.mp4'
+      await d.saveAs(f)
+      await dialog.getByRole('button', { name: 'Tamam' }).click()
+      const music = (from, to) => Number(/mean_volume: (-?[\d.]+)/.exec(execFileSync('sh', ['-c', `ffmpeg -hide_banner -ss ${from} -to ${to} -i "${f}" -vn -af "highpass=f=800,highpass=f=800,bandpass=f=880:w=60,volumedetect" -f null - 2>&1`]).toString())?.[1])
+      assert.ok(music(0.5, 1.5) < music(2.8, 3.2) - 8, `müzik konuşmada kısılmalı: ${music(0.5, 1.5)} ${music(2.8, 3.2)}`)
+
+      await p.locator('.item.clip').first().click()
+      await b('Sessiz yerleri kes').click()
+      await p.locator('.item.clip').nth(1).waitFor()
+      const len = await p.locator('.clock').textContent()
+      assert.match(len, /0:04,[2-6]/)
+      await p.locator('.item.clip').nth(1).click()
+
+      await p.getByRole('tab', { name: 'Renk', exact: true }).click()
+      await p.getByRole('slider', { name: 'Doygunluk' }).fill('-100')
+      await p.keyboard.press('Control+Shift+C')
+      await p.locator('.item.clip').first().click()
+      assert.equal(await p.getByRole('slider', { name: 'Doygunluk' }).inputValue(), '0')
+      await b('Stili yapıştır').click()
+      assert.equal(await p.getByRole('slider', { name: 'Doygunluk' }).inputValue(), '-100')
+    })
+    await fresh(async (p, open) => {
+      await open(['yatay.mp4'])
+      const spread = () => p.locator('.frame canvas').evaluate((c) => {
+        const { data } = c.getContext('2d').getImageData(c.width * 0.72, c.height * 0.7, 60, 60)
+        const seen = new Set()
+        for (let i = 0; i < data.length; i += 4) seen.add(data.slice(i, i + 3).join())
+        return seen.size
+      })
+      await p.waitForTimeout(500)
+      const before = await spread()
+      await p.getByRole('tab', { name: 'Çıkartma' }).click()
+      await p.getByRole('button', { name: 'Mozaik kutu' }).click()
+      const box = await p.locator('.frame').boundingBox()
+      const at = (x, y) => [box.x + box.width * x, box.y + box.height * y]
+      await p.locator('.item', { hasText: 'Gizleme kutusu' }).waitFor()
+      await p.mouse.move(...at(0.5, 0.5))
+      await p.mouse.down()
+      await p.mouse.move(...at(0.76, 0.74), { steps: 5 })
+      await p.mouse.up()
+      await p.waitForTimeout(600)
+      const after = await spread()
+      assert.ok(after < before / 20, `mozaik ayrıntıyı silmeli: ${before} ${after}`)
+      await p.screenshot({ path: `${out}gizle.png` })
+    })
+  },
+  async 'fotoğrafın üstüne çizilir'() {
+    await fresh(async (p, open) => {
+      await open(['foto.jpg'])
+      await p.getByRole('tab', { name: 'Çizim' }).click()
+      const area = await p.getByRole('application', { name: 'Çizim alanı' }).boundingBox()
+      const at = (x, y) => [area.x + area.width * x, area.y + area.height * y]
+      const draw = async (kind, y) => {
+        await p.getByRole('button', { name: kind, exact: true }).click()
+        await p.mouse.move(...at(0.2, y))
+        await p.mouse.down()
+        for (let i = 1; i <= 12; i++) await p.mouse.move(...at(0.2 + i * 0.05, y + Math.sin(i) * 0.02))
+        await p.mouse.up()
+      }
+      await p.getByRole('slider', { name: 'Kalınlık' }).fill('40')
+      for (const [i, k] of ['Kalem', 'Fosforlu', 'Neon', 'Mozaik'].entries()) await draw(k, 0.2 + i * 0.2)
+      const px = await p.locator('.frame canvas').evaluate((c) => [...c.getContext('2d').getImageData(c.width * 0.201, c.height * 0.2, 1, 1).data])
+      assert.deepEqual(px.slice(0, 3), [0xd6, 0x28, 0x1f])
+      await p.screenshot({ path: `${out}cizim.png` })
+      await p.getByRole('button', { name: 'Geri al' }).click()
+      await p.getByRole('button', { name: 'Çizimi temizle' }).click()
+      assert.equal(await p.getByRole('button', { name: 'Çizimi temizle' }).count(), 0)
+    })
+  },
+}
+
+/** Temiz bir oturumda dosya açıp dener. */
+async function fresh(run) {
+  const other = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true })
+  const p = await other.newPage()
+  p.setDefaultTimeout(8000)
+  p.on('pageerror', (e) => problems.push(String(e)))
+  await p.route('**/makara/main/reklam/**', (r) => r.fulfill({ json: [] }))
+  await p.goto('http://localhost:4179')
+  try {
+    await run(p, async (names) => {
+      const [c] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('button', { name: 'Dosya seç', exact: true }).click()])
+      await c.setFiles(names.map(file))
+      await p.locator('.frame canvas').waitFor()
+    })
+  } catch (e) {
+    await p.screenshot({ path: `${out}hata-oturum.png` })
+    throw e
+  }
+  await other.close()
 }
 
 let failed = 0

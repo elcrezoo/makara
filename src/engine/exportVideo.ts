@@ -3,8 +3,9 @@ import {
   canEncodeAudio, getFirstEncodableAudioCodec, getFirstEncodableVideoCodec, type Input,
 } from 'mediabunny'
 import { ASPECT_SIZE, type Clip, type Overlay, type VideoDoc } from '../model'
-import { clipsAt, itemLength, localTime, place, sounds, videoLength } from '../timeline'
+import { DUCK_RATE, clipsAt, duckCurve, itemLength, localTime, place, sounds, videoLength } from '../timeline'
 import { drawFrame, overlaysAt, type Frame } from './compose'
+import { PEAKS, peaksOf } from './listen'
 import { openInput, type Media } from './media'
 import { Renderer, renderer } from './renderer'
 import { wav } from './sounds'
@@ -58,6 +59,12 @@ export async function mixAudio(doc: VideoDoc, media: Record<string, Media>, tota
   const list = sounds(doc).filter((s) => s.volume > 0 && media[s.mediaId]?.hasAudio)
   if (!list.length) return null
   const ctx = new OfflineAudioContext(2, Math.ceil(total * RATE), RATE)
+  let others: Float32Array | null = null
+  if (list.some((s) => s.duck)) {
+    const peaks = new Map<string, Float32Array>()
+    for (const s of list) if (!s.duck) peaks.set(s.mediaId, await peaksOf(media[s.mediaId]))
+    others = duckCurve(list, (id) => peaks.get(id), PEAKS, total)
+  }
   for (const s of list) {
     const length = s.end - s.start
     const to = Math.min(s.out, s.in + length * s.speed, media[s.mediaId].duration)
@@ -81,7 +88,12 @@ export async function mixAudio(doc: VideoDoc, media: Record<string, Media>, tota
       node.connect(fx.input)
       fx.output.connect(gain)
     } else node.connect(gain)
-    gain.connect(ctx.destination)
+    if (others && s.duck) {
+      const low = ctx.createGain()
+      const curve = others.slice(Math.floor(s.start * DUCK_RATE), Math.ceil(s.end * DUCK_RATE) + 1).map((v) => 1 - s.duck * v)
+      if (curve.length > 1) low.gain.setValueCurveAtTime(curve, s.start, length)
+      gain.connect(low).connect(ctx.destination)
+    } else gain.connect(ctx.destination)
     node.start(s.start, 0, to - s.in)
   }
   return ctx.startRendering()
@@ -233,26 +245,15 @@ export async function exportGif(doc: VideoDoc, media: Record<string, Media>, o: 
   return new Blob([gif.bytes() as Uint8Array<ArrayBuffer>], { type: 'image/gif' })
 }
 
-export async function exportVideo(doc: VideoDoc, media: Record<string, Media>, o: VideoExportOptions): Promise<Blob> {
-  const total = videoLength(doc)
-  if (!total) throw new Error('Kaydedilecek bir şey yok. Önce videoya klip veya sahne ekle.')
-  const [W, H] = videoExportSize(doc, o.short)
-  const bitrate = Math.round(W * H * o.fps * 0.13 * o.quality)
-  await loadFonts(doc.texts)
-
-  const codec = await getFirstEncodableVideoCodec(['avc', 'hevc', 'av1', 'vp9'], { width: W, height: H, bitrate, frameRate: o.fps })
+/** MP4 yazmaya başlar. `canvas`a çizilen kareler `video.add` ile eklenir, ses baştan verilir. */
+async function mp4(canvas: HTMLCanvasElement, fps: number, quality: number, audio: AudioBuffer | null) {
+  const { width: W, height: H } = canvas
+  const bitrate = Math.round(W * H * fps * 0.13 * quality)
+  const codec = await getFirstEncodableVideoCodec(['avc', 'hevc', 'av1', 'vp9'], { width: W, height: H, bitrate, frameRate: fps })
   if (!codec) throw new Error('Bu tarayıcı video kaydedemiyor. Güncel Chrome, Edge veya Safari ile aç.')
-
-  const audio = await mixAudio(doc, media, total, o.signal)
-  o.signal.throwIfAborted()
-
-  const canvas = document.createElement('canvas')
-  canvas.width = W
-  canvas.height = H
-  const ctx = canvas.getContext('2d', { alpha: false })!
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() })
   const video = new CanvasSource(canvas, { codec, bitrate })
-  output.addVideoTrack(video, { frameRate: o.fps })
+  output.addVideoTrack(video, { frameRate: fps })
 
   let sound: AudioBufferSource | null = null
   if (audio) {
@@ -268,16 +269,83 @@ export async function exportVideo(doc: VideoDoc, media: Record<string, Media>, o
   }
 
   await output.start()
-  try {
-    // Ses ve görüntü birlikte ilerler; biri diğerini bekletmesin diye paralel eklenir.
-    const audioDone = sound ? sound.add(audio!).then(() => sound!.close()) : Promise.resolve()
-    audioDone.catch(() => {})
-    await eachFrame(ctx, doc, media, o, (t) => video.add(t, 1 / o.fps))
-    await audioDone
-    await output.finalize()
-  } catch (e) {
-    await output.cancel().catch(() => {})
-    throw e
+  /** Kareleri `frames` ekler; ses aynı anda ilerler, biri diğerini bekletmez. */
+  return async (frames: (add: (t: number) => Promise<void>) => Promise<void>): Promise<Blob> => {
+    try {
+      const audioDone = sound ? sound.add(audio!).then(() => sound!.close()) : Promise.resolve()
+      audioDone.catch(() => {})
+      await frames((t) => video.add(t, 1 / fps))
+      await audioDone
+      await output.finalize()
+    } catch (e) {
+      await output.cancel().catch(() => {})
+      throw e
+    }
+    return new Blob([output.target.buffer!], { type: 'video/mp4' })
   }
-  return new Blob([output.target.buffer!], { type: 'video/mp4' })
+}
+
+export async function exportVideo(doc: VideoDoc, media: Record<string, Media>, o: VideoExportOptions): Promise<Blob> {
+  const total = videoLength(doc)
+  if (!total) throw new Error('Kaydedilecek bir şey yok. Önce videoya klip veya sahne ekle.')
+  await loadFonts(doc.texts)
+  const audio = await mixAudio(doc, media, total, o.signal)
+  o.signal.throwIfAborted()
+  const canvas = document.createElement('canvas')
+  ;[canvas.width, canvas.height] = videoExportSize(doc, o.short)
+  const ctx = canvas.getContext('2d', { alpha: false })!
+  const write = await mp4(canvas, o.fps, o.quality, audio)
+  return write((add) => eachFrame(ctx, doc, media, o, add))
+}
+
+/** Kaynağın verilen bölümünü sondan başa oynayan yeni bir video yapar; sesi de ters çevirir. */
+export async function reverseVideo(m: Media, from: number, to: number, onProgress: (ratio: number) => void): Promise<Blob> {
+  const input = openInput(m)
+  try {
+    const track = (await input.getPrimaryVideoTrack())!
+    const first = await track.getFirstTimestamp()
+    const fps = Math.min(60, Math.max(10, Math.round((await track.computePacketStats(120)).averagePacketRate)))
+    const canvas = document.createElement('canvas')
+    const s = Math.min(1, 1920 / Math.max(m.width, m.height))
+    canvas.width = Math.round((m.width * s) / 2) * 2
+    canvas.height = Math.round((m.height * s) / 2) * 2
+    const ctx = canvas.getContext('2d', { alpha: false })!
+
+    let audio: AudioBuffer | null = null
+    if (m.hasAudio) {
+      const off = new OfflineAudioContext(2, Math.ceil((to - from) * RATE), RATE)
+      const b = await decodeRange(off, m, from, to, new AbortController().signal)
+      if (b) {
+        for (let ch = 0; ch < b.numberOfChannels; ch++) b.getChannelData(ch).reverse()
+        const node = off.createBufferSource()
+        node.buffer = b
+        node.connect(off.destination)
+        node.start()
+        audio = await off.startRendering()
+      }
+    }
+    const count = Math.max(1, Math.round((to - from) * fps))
+    const sink = new CanvasSink(track, { width: canvas.width, height: canvas.height, fit: 'fill' })
+    const write = await mp4(canvas, fps, 1.6, audio)
+    // Video yalnız ileri doğru çözülebilir: sondan başlayan küçük parçalar çözülüp ters sırayla yazılır.
+    const CHUNK = 24
+    return await write(async (add) => {
+      for (let end = count; end > 0; end -= CHUNK) {
+        const start = Math.max(0, end - CHUNK)
+        const frames: CanvasImageSource[] = []
+        for await (const f of sink.canvasesAtTimestamps(Array.from({ length: end - start }, (_, i) => Math.max(first, from + (start + i + 0.5) / fps)))) {
+          const last = f?.canvas ?? frames.at(-1)
+          if (last) frames.push(last as CanvasImageSource)
+        }
+        if (!frames.length) throw new Error('Videonun kareleri çözülemedi.')
+        for (let i = end - 1; i >= start; i--) {
+          ctx.drawImage(frames[Math.min(frames.length - 1, i - start)], 0, 0)
+          await add((count - 1 - i) / fps)
+        }
+        onProgress((count - start) / count)
+      }
+    })
+  } finally {
+    input.dispose()
+  }
 }

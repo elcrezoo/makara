@@ -1,7 +1,7 @@
-import { Activity, ArrowDown, ArrowUp, Diamond, Eraser, Ear, FlipHorizontal2, Layers, RotateCw, Scissors, Snowflake, SkipBack, SkipForward, Trash2 } from 'lucide-react'
+import { Activity, AudioWaveform, ClipboardPaste, Copy, Rewind, ArrowDown, ArrowUp, Diamond, Eraser, Ear, FlipHorizontal2, Layers, RotateCw, Scissors, Snowflake, SkipBack, SkipForward, Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import {
-  beatTimes, clipToOverlay, cutToBeats, detachAudio, editTarget, freeze, isOverlay, markBeats, overlayToClip, removeBackground, reorderOverlay, startOfItem, target, speedRamp } from '../actions'
+  beatTimes, clipToOverlay, cutToBeats, detachAudio, editTarget, freeze, isOverlay, markBeats, overlayToClip, removeBackground, reorderOverlay, startOfItem, target, speedRamp, copyStyle, pasteStyle, removeSilence, reverseItem, styleAllTexts, useCopied } from '../actions'
 import { ANIMS, LOOPS } from '../engine/anim'
 import { TRANSITIONS } from '../engine/glsl'
 import type { Media } from '../engine/media'
@@ -75,9 +75,20 @@ function VideoSettings({ video }: { video: VideoDoc }) {
   )
 }
 
+const StyleCopy = ({ kind }: { kind: 'text' | 'item' }) => {
+  const has = useCopied((s) => !!s[kind])
+  return (
+    <div className="row">
+      <button className="btn" title="Ctrl+Shift+C" onClick={copyStyle}><Copy />Stili kopyala</button>
+      <button className="btn" title="Ctrl+Shift+V" disabled={!has} onClick={pasteStyle}><ClipboardPaste />Stili yapıştır</button>
+    </div>
+  )
+}
+
 function Color({ look, video }: { look: Look; video: VideoDoc }) {
   return (
     <>
+      <StyleCopy kind="item" />
       {look.filter !== 'none' && <Slider label="Filtre gücü" value={look.amount} min={0} max={100} reset={100} onChange={(v) => editTarget('amount', (c) => { c.look.amount = v })} />}
       <AdjustPanel
         look={look} onChange={(key, fn) => editTarget(key, (c) => fn(c.look))}
@@ -144,6 +155,7 @@ type Edit<T> = (key: string | null, fn: (x: T) => void) => void
 const SPEEDS = [0.25, 0.5, 1, 1.5, 2, 4]
 
 function Playback({ item, media, upd }: { item: Clip | Overlay; media: Media; upd: Edit<Clip | Overlay> }) {
+  const job = useStore((s) => !!s.job)
   if (item.kind === 'image') return <Slider label="Süre" value={itemLength(item)} min={0.5} max={20} step={0.1} reset={4} format={formatTime} onChange={(v) => upd('length', (c) => { c.in = 0; c.out = v })} />
   return (
     <>
@@ -154,8 +166,10 @@ function Playback({ item, media, upd }: { item: Clip | Overlay; media: Media; up
           <div className="segments">{RAMPS.map((r) => <button key={r.id} onClick={() => speedRamp(item.id, r.id)}>{r.name}</button>)}</div>
         </div>
       )}
+      {!media.sceneKey && <button className="btn wide" disabled={job} onClick={() => void reverseItem(item.id)}><Rewind />Tersten oynat</button>}
       {media.hasAudio && (
         <>
+          {'fit' in item && <button className="btn wide" onClick={() => void removeSilence(item.id)}><AudioWaveform />Sessiz yerleri kes</button>}
           <Slider label="Ses" value={Math.round(item.volume * 100)} min={0} max={200} reset={100} format={percent} onChange={(v) => upd('volume', (c) => { c.volume = v / 100 })} />
           <Select label="Ses efekti" value={item.voice} options={VOICES} onChange={(v) => upd(null, (c) => { c.voice = v })} />
           <button className="btn wide" disabled={!item.volume} onClick={() => detachAudio(item.id)}><Ear />Sesi ayır</button>
@@ -204,7 +218,7 @@ function ClipSettings({ clip, media, many }: { clip: Clip; media: Media; many: b
 
 const BLENDS: { id: Blend; name: string }[] = [
   { id: 'normal', name: 'Normal' }, { id: 'screen', name: 'Ekran' }, { id: 'multiply', name: 'Çarpma' }, { id: 'overlay', name: 'Kaplama' }, { id: 'lighten', name: 'Açık olan' },
-  { id: 'darken', name: 'Koyu olan' }, { id: 'add', name: 'Topla' }, { id: 'difference', name: 'Fark' },
+  { id: 'darken', name: 'Koyu olan' }, { id: 'add', name: 'Topla' }, { id: 'difference', name: 'Fark' }, { id: 'blur', name: 'Altını bulanıklaştır' }, { id: 'pixel', name: 'Altını mozaikle' },
 ]
 
 function OverlaySettings({ item, media, video }: { item: Overlay; media: Media; video: VideoDoc }) {
@@ -312,6 +326,7 @@ function AudioSettings({ item, media: m, video }: { item: AudioItem; media?: Med
   return (
     <>
       <Slider label="Ses düzeyi" value={Math.round(item.volume * 100)} min={0} max={200} reset={60} format={percent} onChange={(v) => upd('vol', (a) => { a.volume = v / 100 })} />
+      <Slider label="Başka ses varken kısıl" value={Math.round(item.duck * 100)} min={0} max={100} format={percent} onChange={(v) => upd('duck', (a) => { a.duck = v / 100 })} />
       <Select label="Ses efekti" value={item.voice} options={VOICES} onChange={(v) => upd(null, (a) => { a.voice = v })} />
       {m.duration > 1 && (
         <Slider
@@ -340,6 +355,7 @@ function TextSettings({ t, video, tab }: { t: TextLayer; video: VideoDoc | null;
   const upd: Edit<TextLayer> = (key, fn) => editText(key && `${key}-${t.id}`, t.id, fn)
   const k = useKeyed(t, upd)
   const length = video ? videoLength(video) : 0
+  const many = useStore((x) => textsOf(x.doc).length > 1)
   const { style: s } = t
   if (tab === 'motion') {
     const anims = (loop = false) => (loop ? LOOPS : ANIMS).map((a) => ({ value: a.id, label: a.name }))
@@ -355,6 +371,8 @@ function TextSettings({ t, video, tab }: { t: TextLayer; video: VideoDoc | null;
   if (tab === 'style') {
     return (
       <>
+        <StyleCopy kind="text" />
+        {many && <button className="btn wide" onClick={() => styleAllTexts(t)}>Bu stili bütün yazılara uygula</button>}
         <Choice label="Hazır stil" value="" options={TEXT_STYLES.map((p) => ({ value: p.id, label: p.name }))} onChange={(id) => upd(null, (x) => applyStyle(x, id))} />
         <Swatches label="Renk" value={s.gradient.length ? '' : t.color} onPick={(c) => upd(null, (x) => { x.color = c; x.style.gradient = [] })} onDrag={(c) => upd('color', (x) => { x.color = c; x.style.gradient = [] })} />
         <Swatches

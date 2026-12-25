@@ -404,3 +404,4 @@ progress { width: 100%; height: 8px; accent-color: var(--ink); }
   .shortcuts { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition-property: opacity, background-color !important; } }
+.draw-area { position: absolute; inset: 0; touch-action: none; }

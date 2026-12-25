@@ -25,15 +25,15 @@ Bir şablon seç, yazılarını değiştir, fotoğraf ve videolarını ver. Maka
 
 | | |
 | --- | --- |
-| **Kurgu** | Bölme, kırpma, sıralama, hız, 5 hız eğrisi, kareyi dondurma, üst katmanlar, karışım modları, kesmeleri müziğin vuruşuna uydurma |
+| **Kurgu** | Bölme, kırpma, sıralama, hız, 5 hız eğrisi, tersten oynatma, sessiz yerleri tek dokunuşla kesme, kareyi dondurma, üst katmanlar, karışım modları, kesmeleri müziğin vuruşuna uydurma |
 | **Şablon ve çerçeve** | 12 video ve 8 fotoğraf şablonu, 14 hareketli sahne, her ölçüye uyan 17 çerçeve |
 | **Geçiş ve efekt** | 31 geçiş, 30 görüntü efekti, filtreler ve ayrıntılı renk ayarı |
 | **Animasyon** | Giriş, çıkış ve döngü hareketleri; konum, boyut, dönüş ve saydamlık için anahtar kareler |
 | **Yazı** | 22 stil, 18 yazı tipi, harf harf ve kelime kelime canlanan yazılar, kemer yazı, çıkartmalar, QR kod |
 | **Altyazı** | Konuşmadan otomatik altyazı, Türkçe dahil 8 dil, söylenen kelimeyi vurgulama, SRT dosyası açma |
-| **Kesme** | Fotoğrafta arka plan silme, yeşil ve mavi perde, 6 maske |
-| **Ses** | Çok kanallı müzik, 20 ses efekti, ses kaydı, ses değiştirme |
-| **Fotoğraf** | Filtre, renk, efekt, kırpma, ufuk düzeltme, yazı, çerçeve, 9 fotoğrafa kadar kolaj |
+| **Kesme** | Fotoğrafta arka plan silme, yeşil ve mavi perde, 6 maske, yüz ve plaka gizleme |
+| **Ses** | Çok kanallı müzik, 20 ses efekti, ses kaydı, konuşurken müziği kısma, ses değiştirme |
+| **Fotoğraf** | Filtre, renk, efekt, kırpma, ufuk düzeltme, üzerine çizme, yazı, çerçeve, 9 fotoğrafa kadar kolaj |
 | **Kayıt** | 4K'ya kadar MP4, GIF, yalnız ses (WAV), JPG, PNG, WebP |
 
 <img src="docs/gorsel/acik.jpg" alt="Açık görünümde çerçeve seçimi">
@@ -60,6 +60,7 @@ Sağ üstteki robot simgesine bas, çıkan ayarı MCP destekleyen bir yapay zek�
 | K | Anahtar kare ekle, kaldır |
 | Delete | Seçileni sil |
 | Ctrl+D | Çoğalt |
+| Ctrl+Shift+C, Ctrl+Shift+V | Stili kopyala, yapıştır |
 | Sol, sağ ok | Bir kare geri, ileri (Shift ile bir saniye) |
 | Home, End | Başa, sona git |
 | Ctrl+Z, Ctrl+Shift+Z | Geri al, yinele |

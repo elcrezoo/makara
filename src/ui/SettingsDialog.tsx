@@ -23,7 +23,7 @@ export function UpdateButton() {
 }
 
 const KEYS = [
-  ['Boşluk', 'Oynat, duraklat'], ['S', 'Böl'], ['K', 'Anahtar kare ekle, kaldır'], ['Delete', 'Seçileni sil'], ['Ctrl+D', 'Çoğalt'], ['Sol, sağ ok', 'Bir kare geri, ileri'],
+  ['Boşluk', 'Oynat, duraklat'], ['S', 'Böl'], ['K', 'Anahtar kare ekle, kaldır'], ['Delete', 'Seçileni sil'], ['Ctrl+D', 'Çoğalt'], ['Ctrl+Shift+C', 'Stili kopyala'], ['Ctrl+Shift+V', 'Stili yapıştır'], ['Sol, sağ ok', 'Bir kare geri, ileri'],
   ['Shift ile ok', 'Bir saniye geri, ileri'], ['Home, End', 'Başa, sona git'], ['Ctrl+Z', 'Geri al'], ['Ctrl+Shift+Z', 'Yinele'], ['Ctrl+S', 'Kaydet'],
 ]
 const STATUS: Record<UpdateState['state'], string> = {

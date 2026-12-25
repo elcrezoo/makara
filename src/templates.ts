@@ -66,7 +66,7 @@ export function buildPhoto(t: PhotoTemplate, m: { id: string; width: number; hei
   if (t.filter) look.filter = t.filter
   Object.assign(look.adjust, t.adjust)
   return {
-    mediaId: m.id, look, geometry: { ...newGeometry(), crop: cropForAspect(m.width, m.height, W / H) }, effects: (t.effects ?? []).map(([id, amount]) => ({ id, amount })), frame: t.frame ? { ...t.frame } : null,
+    mediaId: m.id, look, geometry: { ...newGeometry(), crop: cropForAspect(m.width, m.height, W / H) }, strokes: [], effects: (t.effects ?? []).map(([id, amount]) => ({ id, amount })), frame: t.frame ? { ...t.frame } : null,
     texts: t.texts.flatMap(([text, style, more], i) => {
       const word = words[i] ?? text
       if (!word.trim()) return []

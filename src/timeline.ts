@@ -79,7 +79,7 @@ export function trimItem<T extends Overlay | AudioItem>(o: T, edge: 'in' | 'out'
 }
 
 /** Duyulan her şey: kliplerin ve katmanların kendi sesi ile ses kanalları. */
-export type Sound = { id: string; mediaId: string; start: number; end: number; in: number; out: number; speed: number; volume: number; voice: string; fadeIn: number; fadeOut: number }
+export type Sound = { id: string; mediaId: string; start: number; end: number; in: number; out: number; speed: number; volume: number; voice: string; fadeIn: number; fadeOut: number; duck: number }
 
 export function sounds(v: VideoDoc): Sound[] {
   const total = videoLength(v)
@@ -90,17 +90,76 @@ export function sounds(v: VideoDoc): Sound[] {
       ...pick(p.clip), start: p.start, end: p.end, fadeIn: p.lead, fadeOut: placed[p.index + 1]?.lead ?? 0,
     })),
     ...v.overlays.filter((o) => o.kind === 'video').map((o) => ({ ...pick(o), start: o.start, end: overlayEnd(o), fadeIn: 0, fadeOut: 0 })),
-    ...v.audio.filter((a) => a.start < total).map((a) => ({ ...pick({ ...a, speed: 1 }), start: a.start, end: min(total, overlayEnd(a)), fadeIn: a.fadeIn, fadeOut: a.fadeOut })),
+    ...v.audio.filter((a) => a.start < total).map((a) => ({ ...pick({ ...a, speed: 1 }), start: a.start, end: min(total, overlayEnd(a)), fadeIn: a.fadeIn, fadeOut: a.fadeOut, duck: a.duck })),
   ]
 }
 const pick = (c: { id: string; mediaId: string; in: number; out: number; speed: number; volume: number; voice: string }) =>
-  ({ id: c.id, mediaId: c.mediaId, in: c.in, out: c.out, speed: c.speed, volume: c.volume, voice: c.voice })
+  ({ id: c.id, mediaId: c.mediaId, in: c.in, out: c.out, speed: c.speed, volume: c.volume, voice: c.voice, duck: 0 })
 
 /** Sesin `t` anındaki yüksekliği; başta ve sonda yumuşar. */
 export function gainAt(s: Sound, t: number) {
   const up = s.fadeIn ? clamp((t - s.start) / s.fadeIn, 0, 1) : 1
   const down = s.fadeOut ? clamp((s.end - t) / s.fadeOut, 0, 1) : 1
   return s.volume * Math.min(up, down)
+}
+
+/** Kısılma eğrisinde saniyedeki değer sayısı. */
+export const DUCK_RATE = 20
+/**
+ * Kısılmayan sesler duyulurken 1, sustuklarında 0 olan yumuşak eğri.
+ * `peaks`: kaynağın saniyede `rate` değerlik dalga biçimi.
+ */
+export function duckCurve(list: Sound[], peaks: (mediaId: string) => Float32Array | undefined, rate: number, total: number): Float32Array {
+  const out = new Float32Array(Math.ceil(total * DUCK_RATE) + 2)
+  for (const s of list) {
+    const p = peaks(s.mediaId)
+    if (s.duck || !s.volume || !p) continue
+    for (let i = Math.ceil(s.start * DUCK_RATE); i < s.end * DUCK_RATE && i < out.length; i++) {
+      const at = Math.floor(localTime(s, s.start, i / DUCK_RATE) * rate)
+      if (Math.max(p[at] ?? 0, p[at + 1] ?? 0) * s.volume > 0.04) out[i] = 1
+    }
+  }
+  // Kelime aralarında açılıp kapanmasın: iki ses arasındaki kısa boşluklar da kısık kalır.
+  const hold = DUCK_RATE * 0.7
+  let last = -Infinity
+  for (let i = 0; i < out.length; i++) {
+    if (!out[i]) continue
+    if (i - last <= hold) out.fill(1, last, i)
+    last = i
+  }
+  const step = 1 / (DUCK_RATE * 0.35)
+  for (let i = 1; i < out.length; i++) out[i] = Math.max(out[i], out[i - 1] - step)
+  for (let i = out.length - 2; i >= 0; i--) out[i] = Math.max(out[i], out[i + 1] - step)
+  return out
+}
+
+/** Sessiz yerler atılınca kaynaktan geriye kalan bölümler. `peaks`: saniyede `rate` değer. */
+export function speechRanges(peaks: Float32Array, rate: number, from: number, to: number, gap = 0.5, pad = 0.12): [number, number][] {
+  const a = Math.floor(from * rate)
+  const b = Math.min(peaks.length, Math.ceil(to * rate))
+  const sorted = peaks.slice(a, b).sort()
+  if (!sorted.length) return []
+  const floor = sorted[Math.floor(sorted.length * 0.1)]
+  const loud = sorted[Math.floor(sorted.length * 0.95)]
+  if (loud < 0.01) return []
+  const limit = Math.max(0.008, floor + (loud - floor) * 0.12)
+  const out: [number, number][] = []
+  for (let i = a; i < b; i++) {
+    if (peaks[i] < limit) continue
+    const start = Math.max(from, i / rate - pad)
+    const end = Math.min(to, (i + 1) / rate + pad)
+    const last = out.at(-1)
+    if (last && start - last[1] < gap - 2 * pad) last[1] = end
+    else out.push([start, end])
+  }
+  return out.filter(([s, e]) => e - s >= 2 * pad + 0.06)
+}
+
+/** Klibi, sessiz yerleri atılmış parçalara böler. Atılacak yer yoksa null döner. */
+export function cutSilence(c: Clip, peaks: Float32Array, rate: number): Clip[] | null {
+  const parts = speechRanges(peaks, rate, c.in, c.out).filter(([s, e]) => e - s >= MIN_CLIP)
+  if (!parts.length || parts.reduce((n, [s, e]) => n + e - s, 0) > c.out - c.in - 0.2) return null
+  return parts.map(([from, to], i) => ({ ...structuredClone(c), id: i ? uid() : c.id, in: from, out: to, transition: i ? { ...c.transition, kind: 'none' } : c.transition }))
 }
 
 export function formatTime(t: number) {

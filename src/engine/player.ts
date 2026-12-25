@@ -1,6 +1,7 @@
 import type { Clip, Overlay, VideoDoc } from '../model'
-import { gainAt, localTime, overlayEnd, place, sounds, videoLength, type Sound } from '../timeline'
+import { DUCK_RATE, duckCurve, gainAt, localTime, overlayEnd, place, sounds, videoLength, type Sound } from '../timeline'
 import { drawFrame } from './compose'
+import { PEAKS, peaksNow } from './listen'
 import type { Media } from './media'
 import { renderer } from './renderer'
 import { voice } from './voices'
@@ -49,6 +50,7 @@ export class Player {
   private raf = 0
   private dirty = true
   private resync = true
+  private duck: { doc: VideoDoc; whole: boolean; curve: Float32Array } | null = null
 
   constructor(private canvas: HTMLCanvasElement, private host: Host) {
     this.raf = requestAnimationFrame(this.tick)
@@ -127,7 +129,7 @@ export class Player {
       if (this.t !== before) this.host.onTime(this.t)
       this.dirty = true
     }
-    this.sync(all, total)
+    this.sync(doc, all, total)
     if (this.dirty) this.draw(doc, total)
     this.resync = false
   }
@@ -151,7 +153,26 @@ export class Player {
     if (this.t >= lead.end - 0.012) this.t = lead.end
   }
 
-  private sync(all: Playing[], total: number) {
+  /** Şu an başka bir sesin duyulup duyulmadığı, 0-1. */
+  private others(doc: VideoDoc, all: Playing[], total: number) {
+    if (!all.some((s) => s.duck)) return 0
+    if (this.duck?.doc !== doc || !this.duck.whole) {
+      const media = this.host.media()
+      let whole = true
+      const curve = duckCurve(all, (id) => {
+        const m = media[id]
+        if (!m?.hasAudio) return undefined
+        const p = peaksNow(m)
+        if (!p) whole = false
+        return p
+      }, PEAKS, total)
+      this.duck = { doc, whole, curve }
+    }
+    return this.duck.curve[Math.floor(this.t * DUCK_RATE)] ?? 0
+  }
+
+  private sync(doc: VideoDoc, all: Playing[], total: number) {
+    const others = this.others(doc, all, total)
     const near = new Set<string>()
     for (const s of all) {
       const inside = this.t >= s.start && this.t < s.end
@@ -162,7 +183,7 @@ export class Player {
       const want = Math.min(localTime(s, s.start, this.t), Math.max(0, (el.duration || Infinity) - 0.03))
       const off = Math.abs(el.currentTime - want)
       const slot = this.els.get(s.id)!
-      const gain = Math.max(0, gainAt(s, this.t))
+      const gain = Math.max(0, gainAt(s, this.t)) * (1 - s.duck * others)
       if (slot.route || s.volume > 1 || s.voice !== 'none') {
         route(slot, s.voice).gain.gain.value = gain
         el.volume = 1

@@ -1,6 +1,6 @@
-import { AudioLines, Captions, CirclePlay, Clapperboard, Crop, Film, Frame, Layers, Mic, Music2, Plus, QrCode, Sparkles, Square, Sticker, Type, Wand2, Blend } from 'lucide-react'
+import { AudioLines, Brush, EyeOff, Undo2, Captions, CirclePlay, Clapperboard, Crop, Film, Frame, Layers, Mic, Music2, Plus, QrCode, Sparkles, Square, Sticker, Type, Wand2, Blend } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { addQr, addShape, addSound, addSticker, addStyledText, cutClip, record, setEffect, setFrame, setTransition, target, transitionEverywhere, type Recording } from '../actions'
+import { addHider, addQr, addShape, addSound, addSticker, addStyledText, cutClip, record, setEffect, setFrame, setTransition, target, transitionEverywhere, type Recording } from '../actions'
 import { FRAMES, drawBorder } from '../engine/frames'
 import { fx } from '../engine/fx'
 import { EFFECTS, TRANSITIONS } from '../engine/glsl'
@@ -8,7 +8,7 @@ import type { Media } from '../engine/media'
 import { SOUNDS, soundFile } from '../engine/sounds'
 import { drawText, loadFonts } from '../engine/text'
 import { TEXT_STYLES, applyStyle } from '../engine/textStyles'
-import { newText, type Bar, type Border, type Effect, type Look, type VideoDoc } from '../model'
+import { newText, type Bar, type Border, type Effect, type Look, type PhotoDoc, type VideoDoc } from '../model'
 import { addClips, addOverlay, addToVideo, editClip, editPhoto, editVideo, useStore, type Lib } from '../store'
 import { formatTime } from '../timeline'
 import { editTarget } from '../actions'
@@ -16,16 +16,17 @@ import { SHAPES, STICKERS, shapeUrl } from '../shapes'
 import { CaptionDialog } from './CaptionDialog'
 import { ContactSheet, Mark } from './ContactSheet'
 import { Choice, FileButton, Slider, Swatches } from './controls'
+import { useBrush } from './DrawOverlay'
 import { CropPanel } from './Panels'
 import { Preview, THUMB, useThumbs } from './Preview'
 import { SceneGallery } from './ScenePanel'
 
 const LIBS: Record<Lib, [string, typeof Crop]> = {
   media: ['Medya', Film], audio: ['Ses', Music2], text: ['Yazı', Type], sticker: ['Çıkartma', Sticker], effect: ['Efekt', Wand2],
-  transition: ['Geçiş', Blend], filter: ['Filtre', Sparkles], frame: ['Çerçeve', Frame], scene: ['Sahne', Clapperboard], crop: ['Kırp', Crop],
+  transition: ['Geçiş', Blend], filter: ['Filtre', Sparkles], frame: ['Çerçeve', Frame], scene: ['Sahne', Clapperboard], crop: ['Kırp', Crop], draw: ['Çizim', Brush],
 }
 const VIDEO: Lib[] = ['media', 'audio', 'text', 'sticker', 'frame', 'effect', 'transition', 'filter', ...(window.desktop ? ['scene' as const] : [])]
-const PHOTO: Lib[] = ['filter', 'effect', 'crop', 'frame', 'text', 'sticker']
+const PHOTO: Lib[] = ['filter', 'effect', 'crop', 'frame', 'text', 'draw', 'sticker']
 
 export function Library() {
   const { doc, lib, media } = useStore()
@@ -50,6 +51,7 @@ export function Library() {
         {active === 'transition' && <TransitionLib video={v!} />}
         {active === 'filter' && <FilterLib />}
         {active === 'scene' && <SceneGallery video={v!} />}
+        {active === 'draw' && <DrawLib photo={doc.photo!} />}
         {active === 'crop' && <CropPanel photo={doc.photo!} media={media[doc.photo!.mediaId]} />}
       </div>
     </aside>
@@ -162,6 +164,12 @@ function StickerLib({ video }: { video: boolean }) {
             <input type="text" aria-label="QR kodun bağlantısı veya metni" placeholder="QR kod için bağlantı" value={link} onChange={(e) => setLink(e.target.value)} />
             <button className="btn" disabled={!link.trim()}><QrCode />Ekle</button>
           </form>
+          <h3>Yüz, plaka veya adres gizle</h3>
+          <div className="row">
+            <button className="btn" onClick={() => void addHider('daire', 'blur')}><EyeOff />Bulanık daire</button>
+            <button className="btn" onClick={() => void addHider('kutu', 'pixel')}><EyeOff />Mozaik kutu</button>
+          </div>
+          <p className="hint">Alanı gizlenecek yerin üstüne taşı. Yer değiştiriyorsa anahtar karelerle peşinden götür.</p>
           <h3>Şekiller</h3>
           <Swatches value={color} onPick={setColor} onDrag={setColor} label="Şekil rengi" />
           <div className="tiles four" role="group" aria-label="Şekiller">
@@ -177,6 +185,29 @@ function StickerLib({ video }: { video: boolean }) {
           </div>
         </div>
       ))}
+    </>
+  )
+}
+
+function DrawLib({ photo }: { photo: PhotoDoc }) {
+  const { kind, color, size } = useBrush()
+  const n = photo.strokes.length
+  return (
+    <>
+      <Choice
+        label="Kalem" value={kind} onChange={(v) => useBrush.setState({ kind: v })}
+        options={[{ value: 'pen', label: 'Kalem' }, { value: 'marker', label: 'Fosforlu' }, { value: 'neon', label: 'Neon' }, { value: 'pixel', label: 'Mozaik' }]}
+      />
+      {kind === 'pixel' ? <p className="hint">Yüz, plaka veya adresin üstünü boya, altındaki okunmaz olur.</p>
+        : <Swatches label="Kalem rengi" value={color} onPick={(v) => useBrush.setState({ color: v })} onDrag={(v) => useBrush.setState({ color: v })} />}
+      <Slider label="Kalınlık" value={size} min={2} max={150} reset={14} onChange={(v) => useBrush.setState({ size: v })} />
+      <p className="hint">Fotoğrafın üstünde basılı tutup çiz.</p>
+      {n > 0 && (
+        <div className="row">
+          <button className="btn" onClick={() => editPhoto(null, (p) => { p.strokes.pop() })}><Undo2 />Son çizgiyi sil</button>
+          <button className="btn" onClick={() => editPhoto(null, (p) => { p.strokes = [] })}>Çizimi temizle</button>
+        </div>
+      )}
     </>
   )
 }

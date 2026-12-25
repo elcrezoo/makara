@@ -76,7 +76,7 @@ export type TextLayer = {
 export type Effect = { id: string; amount: number }
 export type Chroma = { on: boolean; color: string; similarity: number; smooth: number }
 export type Mask = { kind: 'none' | 'circle' | 'rect' | 'split' | 'band' | 'heart' | 'star'; size: number; feather: number; round: number; rotation: number; invert: boolean }
-export type Blend = 'normal' | 'screen' | 'multiply' | 'overlay' | 'lighten' | 'darken' | 'add' | 'difference'
+export type Blend = 'normal' | 'screen' | 'multiply' | 'overlay' | 'lighten' | 'darken' | 'add' | 'difference' | 'blur' | 'pixel'
 
 /** Bütün görüntünün üstüne çizilen çerçeve. */
 export type Border = { id: string; color: string } | null
@@ -84,7 +84,10 @@ export type Border = { id: string; color: string } | null
 /** İzleyene ne kadar kaldığını gösteren çubuk. */
 export type Bar = { color: string; top: boolean; size: number } | null
 
-export type PhotoDoc = { mediaId: string; look: Look; geometry: Geometry; effects: Effect[]; texts: TextLayer[]; frame: Border }
+/** Fotoğrafa elle çizilen hat. Noktalar 0-1 arası, kalınlık kısa kenara oranla. */
+export type Stroke = { kind: 'pen' | 'marker' | 'neon' | 'pixel'; color: string; size: number; points: [number, number][] }
+
+export type PhotoDoc = { mediaId: string; look: Look; geometry: Geometry; effects: Effect[]; strokes: Stroke[]; texts: TextLayer[]; frame: Border }
 
 export type Fit = 'blur' | 'contain' | 'cover'
 
@@ -147,6 +150,8 @@ export type AudioItem = {
   voice: string
   fadeIn: number
   fadeOut: number
+  /** Başka bir ses duyulurken ne kadar kısılacağı, 0-1. */
+  duck: number
   /** Ritim vuruşları, kaynaktaki saniyeler. */
   beats: number[]
 }
@@ -203,7 +208,7 @@ export const newOverlay = (mediaId: string, kind: 'video' | 'image', duration: n
 })
 
 export const newAudio = (mediaId: string, start: number, duration: number, volume = 0.6): AudioItem => ({
-  id: uid(), mediaId, start, in: 0, out: duration, volume, voice: 'none', fadeIn: 0, fadeOut: 1.5, beats: [],
+  id: uid(), mediaId, start, in: 0, out: duration, volume, voice: 'none', fadeIn: 0, fadeOut: 1.5, duck: 0, beats: [],
 })
 
 export const newVideo = (aspect: Aspect): VideoDoc => ({ aspect, clips: [], overlays: [], texts: [], audio: [], scenes: {}, library: [], frame: null, bar: null })
@@ -221,7 +226,7 @@ export function upgradeDoc(d: Doc): Doc {
     return { ...newText(), ...t, style }
   }
   const v = d.video as (VideoDoc & { music?: { mediaId: string; volume: number; offset: number; fadeOut: boolean } | null }) | null
-  if (d.photo) Object.assign(d.photo, { texts: d.photo.texts.map(text), effects: d.photo.effects ?? [], frame: d.photo.frame ?? null })
+  if (d.photo) Object.assign(d.photo, { texts: d.photo.texts.map(text), effects: d.photo.effects ?? [], strokes: d.photo.strokes ?? [], frame: d.photo.frame ?? null })
   if (v) {
     const { music, ...rest } = v
     const audio = v.audio ?? (music

@@ -1,6 +1,7 @@
 import { valueAt } from '../keys'
 import type { Blend, Clip, Effect, Overlay, TextLayer, VideoDoc } from '../model'
 import { clipsAt, overlayEnd, videoLength } from '../timeline'
+import { hide } from './draw'
 import { applyPose, poseAt } from './anim'
 import { drawBorder } from './frames'
 import { fx } from './fx'
@@ -59,7 +60,7 @@ function drawClip(ctx: Ctx, r: Renderer, raw: Clip, f: Frame, at: number, progre
   if (to !== ctx) ctx.drawImage(fx().apply(to.canvas, { effects: clip.effects }, at), 0, 0)
 }
 
-const BLENDS: Record<Blend, GlobalCompositeOperation> = {
+const BLENDS: Record<Exclude<Blend, 'blur' | 'pixel'>, GlobalCompositeOperation> = {
   normal: 'source-over', screen: 'screen', multiply: 'multiply', overlay: 'overlay', lighten: 'lighten', darken: 'darken', add: 'lighter', difference: 'difference',
 }
 
@@ -75,13 +76,17 @@ function drawOverlay(ctx: Ctx, r: Renderer, raw: Overlay, f: Frame, t: number, s
   if (cutout(o) || o.effects.length) img = fx().apply(img, o, at)
   const x = o.x * W
   const y = o.y * H
+  const paint = (to: Ctx) => {
+    applyPose(to, poseAt({ ...o, end: overlayEnd(o) }, t), x, y, Math.min(W, H))
+    to.globalAlpha *= o.opacity
+    to.translate(x, y)
+    to.rotate((o.rotation * Math.PI) / 180)
+    to.drawImage(img, -w / 2, -h / 2, w, h)
+  }
+  if (o.blend === 'blur' || o.blend === 'pixel') return hide(ctx, o.blend, paint)
   ctx.save()
-  applyPose(ctx, poseAt({ ...o, end: overlayEnd(o) }, t), x, y, Math.min(W, H))
-  ctx.globalAlpha *= o.opacity
   ctx.globalCompositeOperation = BLENDS[o.blend]
-  ctx.translate(x, y)
-  ctx.rotate((o.rotation * Math.PI) / 180)
-  ctx.drawImage(img, -w / 2, -h / 2, w, h)
+  paint(ctx)
   ctx.restore()
 }
 

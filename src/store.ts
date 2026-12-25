@@ -16,7 +16,7 @@ import { SOUNDS, soundFile } from './engine/sounds'
 import { clipAt, clipsLength, moveClip, overlayEnd, parseSubtitles, splitAt, splitItem, videoLength } from './timeline'
 
 /** Soldaki kitaplık bölümü. */
-export type Lib = 'media' | 'frame' | 'audio' | 'text' | 'sticker' | 'effect' | 'transition' | 'filter' | 'scene' | 'crop'
+export type Lib = 'media' | 'frame' | 'audio' | 'text' | 'sticker' | 'effect' | 'transition' | 'filter' | 'scene' | 'crop' | 'draw'
 /** Sağdaki ayar sekmesi. */
 export type Tab = 'main' | 'color' | 'motion' | 'cutout' | 'style' | 'scene'
 export type SceneStatus = { progress: number } | { error: string }
@@ -302,7 +302,7 @@ export async function openFiles(files: File[]) {
 
 function openPhoto(m: Media) {
   setMode('photo')
-  const photo: PhotoDoc = { mediaId: m.id, look: newLook(), geometry: newGeometry(), effects: [], texts: [], frame: null }
+  const photo: PhotoDoc = { mediaId: m.id, look: newLook(), geometry: newGeometry(), effects: [], strokes: [], texts: [], frame: null }
   if (get().doc.photo) edit(null, (d) => { d.photo = photo })
   else fill({ photo })
   set({ textId: null, lib: 'filter' })

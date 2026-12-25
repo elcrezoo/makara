@@ -25,6 +25,13 @@ async function eachMono(m: Media, fn: (data: Float32Array, at: number, rate: num
 }
 
 const cache = new Map<string, Promise<Float32Array>>()
+const ready = new Map<string, Float32Array>()
+/** Dalga biçimi hazırsa hemen verir, değilse hesaplamayı başlatır. */
+export function peaksNow(m: Media): Float32Array | undefined {
+  const had = ready.get(`${m.id}:${m.url}`)
+  if (!had) void peaksOf(m)
+  return had
+}
 export function peaksOf(m: Media): Promise<Float32Array> {
   const key = `${m.id}:${m.url}`
   let p = cache.get(key)
@@ -39,6 +46,7 @@ export function peaksOf(m: Media): Promise<Float32Array> {
       })
       return out
     })().catch(() => new Float32Array(1))
+    void p.then((x) => ready.set(key, x))
     cache.set(key, p)
   }
   return p

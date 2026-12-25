@@ -37,8 +37,8 @@ const BASE: Record<string, Rule> = { in: [0, LONG], out: [0, LONG], speed: [0.1,
 const RULES = {
   clip: { ...BASE, fit: ['blur', 'contain', 'cover'], zoom: [1, 4], focusX: [0, 1], focusY: [0, 1], motion: ['none', 'in', 'out', 'left', 'right'] },
   overlay: { ...BASE, start: [0, LONG], x: [-1, 2], y: [-1, 2], scale: [0.02, 5], rotation: [-360, 360], opacity: [0, 1], enter: VISUAL, exit: VISUAL,
-    blend: ['normal', 'screen', 'multiply', 'overlay', 'lighten', 'darken', 'add', 'difference'] },
-  audio: { start: [0, LONG], in: [0, LONG], out: [0, LONG], volume: [0, 2], voice: ids(VOICES), fadeIn: [0, 30], fadeOut: [0, 30] },
+    blend: ['normal', 'screen', 'multiply', 'overlay', 'lighten', 'darken', 'add', 'difference', 'blur', 'pixel'] },
+  audio: { start: [0, LONG], in: [0, LONG], out: [0, LONG], volume: [0, 2], voice: ids(VOICES), fadeIn: [0, 30], fadeOut: [0, 30], duck: [0, 1] },
   text: {
     text: 'string', font: FONTS.map((f) => f.family), size: [0.02, 0.5], color: 'color', align: ['left', 'center', 'right'], spacing: [-0.2, 1], curve: [-100, 100], lineHeight: [0.7, 3], upper: 'bool', rotation: [-360, 360], opacity: [0, 1], highlight: 'color',
     x: [0, 1], y: [0, 1], start: [0, LONG], end: [0, LONG], enter: ids(ANIMS), exit: ids(ANIMS), loop: ids(LOOPS),

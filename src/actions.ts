@@ -1,13 +1,14 @@
+import { create } from 'zustand'
 import { ask, toLines, type Word } from './ai'
-import { grabFrame, mixAudio } from './engine/exportVideo'
-import { beatsOf } from './engine/listen'
+import { grabFrame, mixAudio, reverseVideo } from './engine/exportVideo'
+import { PEAKS, beatsOf, peaksOf } from './engine/listen'
 import { SOUNDS, soundFile, wav } from './engine/sounds'
 import { applyStyle } from './engine/textStyles'
 import { qrFile } from './qr'
 import { SHAPES, shapeFile } from './shapes'
 import { newAudio, newClip, newText, uid, type AudioItem, type Border, type Clip, type Overlay, type TextLayer } from './model'
-import { addOverlay, edit, editAudio, editClip, editOverlay, editPhoto, editVideo, findItem, importBlob, textsOf, useStore } from './store'
-import { clipAt, clipLength, fitToBeats, localTime, place, splitAt, videoLength, rampClip } from './timeline'
+import { addOverlay, edit, editAudio, editClip, editOverlay, editPhoto, editText, editVideo, findItem, importBlob, textsOf, useStore } from './store'
+import { clipAt, clipLength, fitToBeats, localTime, place, splitAt, videoLength, rampClip, cutSilence } from './timeline'
 
 /** Arayüzdeki araçların belge üzerindeki işleri. */
 const get = useStore.getState
@@ -78,6 +79,68 @@ export function speedRamp(id: string, ramp: string) {
   editVideo(null, (v) => { v.clips.splice(v.clips.findIndex((x) => x.id === id), 1, ...parts) })
 }
 
+/** Seçili klibin konuşulmayan yerlerini atar. */
+export async function removeSilence(id: string) {
+  const c = get().doc.video?.clips.find((x) => x.id === id)
+  if (!c) return
+  if (c.keys.length) return set({ error: 'Sessizlikleri kesmek için önce klibin anahtar karelerini kaldır.' })
+  set({ busy: 'Sessiz yerler bulunuyor' })
+  const peaks = await peaksOf(get().media[c.mediaId])
+  set({ busy: null })
+  const parts = cutSilence(c, peaks, PEAKS)
+  if (!parts) return set({ error: 'Bu klipte yarım saniyeden uzun sessiz bir yer bulunamadı. Arkada sürekli müzik varsa sessizlik ayırt edilemez.' })
+  editVideo(null, (v) => {
+    const i = v.clips.findIndex((x) => x.id === id)
+    if (i >= 0) v.clips.splice(i, 1, ...parts)
+  })
+}
+
+/** Klibin veya katmanın kullanılan bölümünü sondan başa oynatır. */
+export async function reverseItem(id: string) {
+  const item = findItem(get().doc.video!, id) as Clip | Overlay | undefined
+  const m = item && get().media[item.mediaId]
+  if (!item || !m) return
+  try {
+    onProgress(0, 'Video ters çevriliyor')
+    const blob = await reverseVideo(m, item.in, Math.min(item.out, m.duration), (p) => onProgress(p, 'Video ters çevriliyor'))
+    const back = await importBlob(`${m.name.replace(/\.[^.]+$/, '')} ters ${uid().slice(0, 4)}.mp4`, blob)
+    if (!back) return
+    editTargetById(id, (x) => { x.mediaId = back.id; x.in = 0; x.out = Math.min(back.duration, item.out - item.in) })
+  } catch (e) {
+    fail(e)
+  } finally {
+    set({ job: null })
+  }
+}
+function editTargetById(id: string, fn: (x: Clip | Overlay) => void) {
+  editVideo(null, (v) => { const x = findItem(v, id); if (x && 'look' in x) fn(x) })
+}
+
+// --- Stil kopyalama -----------------------------------------------------------------
+
+const TEXT_LOOK = ['font', 'size', 'color', 'style', 'align', 'spacing', 'lineHeight', 'curve', 'upper', 'enter', 'exit', 'loop', 'highlight'] as const
+const ITEM_LOOK = ['look', 'effects'] as const
+type Copied = { text?: Partial<TextLayer>; item?: Pick<Clip, 'look' | 'effects'> }
+export const useCopied = create<Copied>(() => ({}))
+const take = <T extends object, K extends keyof T>(x: T, keys: readonly K[]) => structuredClone(Object.fromEntries(keys.map((k) => [k, x[k]]))) as Pick<T, K>
+
+const pickedText = () => textsOf(get().doc).find((t) => t.id === get().textId)
+/** Yazıda yazı stili, klip ve katmanda renk ile efektler kopyalanır. */
+export function copyStyle() {
+  const t = pickedText()
+  if (t) return useCopied.setState({ text: take(t, TEXT_LOOK) })
+  const item = target()
+  if (item) useCopied.setState({ item: take(item, ITEM_LOOK) })
+}
+export function pasteStyle() {
+  const { text, item } = useCopied.getState()
+  const t = pickedText()
+  if (t) {
+    if (text) editText(null, t.id, (x) => { Object.assign(x, structuredClone(text)) })
+  } else if (item) editTarget(null, (x) => { Object.assign(x, structuredClone(item)) })
+}
+export const styleAllTexts = (t: TextLayer) => edit(null, (d) => { for (const x of textsOf(d)) Object.assign(x, take(t, TEXT_LOOK)) })
+
 export async function addQr(text: string) {
   try {
     const m = await importBlob('QR kod.png', await qrFile(text))
@@ -111,6 +174,15 @@ export async function addShape(id: string, color: string) {
   if (!m) return
   const o = addOverlay(m)
   editOverlay(null, o, (x) => { x.scale = 0.35; x.enter = 'pop'; x.out = 3 })
+}
+
+/** Altındaki görüntüyü gizleyen alan: yüz, plaka veya adres için. */
+export async function addHider(shape: 'daire' | 'kutu', blend: 'blur' | 'pixel') {
+  const name = shape === 'daire' ? 'Gizleme dairesi.png' : 'Gizleme kutusu.png'
+  const { time, doc } = get()
+  const m = Object.values(get().media).find((x) => x.name === name) ?? (await importBlob(name, await shapeFile(shape, '#ffffff')))
+  if (!m) return
+  editOverlay(null, addOverlay(m), (x) => { x.scale = 0.35; x.blend = blend; x.out = Math.max(1, videoLength(doc.video!) - time) })
 }
 
 export async function addSound(id: string) {

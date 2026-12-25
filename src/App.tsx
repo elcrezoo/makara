@@ -1,5 +1,6 @@
 import { Bot, Download, FolderOpen, ImagePlus, Redo2, Settings, SlidersHorizontal, Undo2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { copyStyle, pasteStyle } from './actions'
 import { addToVideo, checkRestore, closeProject, deleteSelected, duplicate, openFiles, redo, replacePhoto, sealHistory, setMode, split, undo, useStore } from './store'
 import { videoLength } from './timeline'
 import { AgentDialog } from './ui/AgentDialog'
@@ -105,6 +106,8 @@ function useShortcuts(onSave: () => void) {
         if (typing) return
         if (k === 'z') return run(e.shiftKey ? redo : undo)
         if (k === 'y') return run(redo)
+        if (e.shiftKey && k === 'c') return run(copyStyle)
+        if (e.shiftKey && k === 'v') return run(pasteStyle)
         if (k === 'd') return run(duplicate)
         return
       }

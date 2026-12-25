@@ -12,8 +12,8 @@ const LOOK = 'look: {filter: none|canli|sicak|soguk|film|soluk|gunbatimi|gece|si
 const VISUAL = `quarter (0-3 çeyrek dönüş), flipH, effects [{id, amount 0-100}], mask {kind: none|circle|rect|split|band|heart|star, size, feather, round, rotation, invert}, chroma {color: #rrggbb, similarity 0-1, smooth 0-1, on} (renkli perdeyi siler), voice (ses efekti), ${LOOK}`
 const FIELDS = `Efekt, geçiş, animasyon, yazı stili, ses efekti ve yazı tipi kimlikleri list_looks aracındadır. Alanlar öğe türüne göre:
 - klip: in, out (kaynaktaki saniye), speed (0.1-8), volume (0-2), fit (blur|contain|cover), zoom (1-4), focusX, focusY (0-1), motion (none|in|out|left|right), transition {kind, duration} (önceki klipten bu klibe geçiş), ${VISUAL}
-- katman: klipteki in, out, speed, volume ve görünüm alanları; ayrıca start, x, y (merkez, 0-1), scale (1 = kareye tam sığar), rotation (derece), opacity (0-1), blend (normal|screen|multiply|overlay|lighten|darken|add|difference), enter, exit
-- ses: start, in, out, volume (0-2), fadeIn, fadeOut (saniye), voice
+- katman: klipteki in, out, speed, volume ve görünüm alanları; ayrıca start, x, y (merkez, 0-1), scale (1 = kareye tam sığar), rotation (derece), opacity (0-1), blend (normal|screen|multiply|overlay|lighten|darken|add|difference|blur|pixel; blur ve pixel, katmanın altında kalan görüntüyü gizler), enter, exit
+- ses: start, in, out, volume (0-2), fadeIn, fadeOut (saniye), duck (0-1, başka ses duyulurken ne kadar kısılacağı), voice
 - keys (klip, katman, yazı): anahtar kareler [{t: öğenin başından saniye, ease: smooth|linear|in|out, ...değerler}]. Klipte zoom, focusX, focusY; katmanda x, y, scale, rotation, opacity; yazıda x, y, size, rotation, opacity. Verilmeyen değer öğenin kendi değeridir. Boş liste hareketi kaldırır.
 - yazı: text, preset (hazır stil), font, size (kısa kenara oran, 0.02-0.5), color (#rrggbb), align (left|center|right), spacing (harf arası), curve (-100..100, kemer), lineHeight, upper, x, y (merkez, 0-1), rotation, opacity, start, end, enter, exit, loop, highlight (söylenen kelimenin rengi)`
 
