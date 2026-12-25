@@ -40,6 +40,6 @@ for (const [name, w, h, n] of [['StoreLogo', 50, 50, 50], ['Square44x44Logo', 44
   await shot(w, h, at(mark, n), `build/appx/${name}.png`)
 }
 // Kurulum sihirbazının yan görseli
-const side = await shot(164, 314, `<style>body{background:#d6281f}</style><div style="display:grid;justify-items:center;gap:14px;color:#fff;font:900 26px 'Archivo Black',Arial">${at(mark, 120)}Makara</div><div style="position:absolute;bottom:18px;color:#fff;font:600 11px Arial">Geliştirici: elcrezoo</div>`)
+const side = await shot(164, 314, `<style>body{background:#1fd1c2}</style><div style="display:grid;justify-items:center;gap:14px;color:#07211e;font:900 26px 'Archivo Black',Arial">${at(mark, 120)}Makara</div><div style="position:absolute;bottom:18px;color:#07211e;font:600 11px Arial">Geliştirici: elcrezoo</div>`)
 execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', '-', '-pix_fmt', 'bgr24', new URL('build/yan.bmp', root).pathname], { input: side })
 await b.close()

@@ -36,7 +36,7 @@ Bir şablon seç, yazılarını değiştir, fotoğraf ve videolarını ver. Maka
 | **Fotoğraf** | Filtre, renk, efekt, kırpma, ufuk düzeltme, yazı, çerçeve, 9 fotoğrafa kadar kolaj |
 | **Kayıt** | 4K'ya kadar MP4, GIF, yalnız ses (WAV), JPG, PNG, WebP |
 
-<img src="docs/gorsel/karanlik.jpg" alt="Koyu görünümde çerçeve seçimi">
+<img src="docs/gorsel/acik.jpg" alt="Açık görünümde çerçeve seçimi">
 
 ## Kurulum
 

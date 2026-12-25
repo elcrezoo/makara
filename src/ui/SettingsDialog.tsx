@@ -58,9 +58,9 @@ function General() {
   const p = usePrefs()
   return (
     <>
-      <Choice label="Görünüm" value={look} onChange={(t) => { setLook(t); setTheme(t) }} options={[{ value: 'light', label: 'Işık masası' }, { value: 'dark', label: 'Karanlık oda' }, { value: 'system', label: 'Sisteme uy' }]} />
+      <Choice label="Görünüm" value={look} onChange={(t) => { setLook(t); setTheme(t) }} options={[{ value: 'dark', label: 'Koyu' }, { value: 'light', label: 'Açık' }, { value: 'system', label: 'Sisteme uy' }]} />
       <Slider label="Eklenen fotoğrafın süresi" value={p.photoSeconds} min={1} max={10} step={0.5} reset={4} format={(v) => `${v.toLocaleString('tr')} sn`} onChange={(photoSeconds) => setPrefs({ photoSeconds })} />
-      <button className="btn" onClick={() => { resetPrefs(); setTheme('light'); setLook('light') }}>Ayarları başlangıca döndür</button>
+      <button className="btn" onClick={() => { resetPrefs(); setTheme('dark'); setLook('dark') }}>Ayarları başlangıca döndür</button>
     </>
   )
 }

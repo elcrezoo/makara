@@ -260,11 +260,11 @@ const show = () => {
   win.focus()
 }
 
-const bar = () => (nativeTheme.themeSource === 'dark' ? { color: '#242424', symbolColor: '#ededed', height: 51 } : { color: '#e3e3e3', symbolColor: '#1c1c1c', height: 51 })
+const bar = () => (nativeTheme.themeSource === 'dark' ? { color: '#0b0c0e', symbolColor: '#f1f3f6', height: 45 } : { color: '#d9dbe0', symbolColor: '#17181c', height: 45 })
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1440, height: 900, minWidth: 900, minHeight: 600, show: false, backgroundColor: '#d6281f', title: NAME, autoHideMenuBar: true,
+    width: 1440, height: 900, minWidth: 900, minHeight: 600, show: false, backgroundColor: '#0b0c0e', title: NAME, autoHideMenuBar: true,
     titleBarStyle: 'hidden', titleBarOverlay: bar(),
     webPreferences: { preload: join(__dirname, 'preload.cjs'), backgroundThrottling: false, sandbox: true, contextIsolation: true, spellcheck: false },
   })

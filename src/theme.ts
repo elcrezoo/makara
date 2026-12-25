@@ -4,9 +4,9 @@ const dark = matchMedia('(prefers-color-scheme: dark)')
 
 export function theme(): Theme {
   try {
-    return (localStorage.getItem(KEY) as Theme) ?? 'light'
+    return (localStorage.getItem(KEY) as Theme) ?? 'dark'
   } catch {
-    return 'light'
+    return 'dark'
   }
 }
 export function applyTheme(t = theme()) {
