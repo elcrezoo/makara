@@ -1,0 +1,14 @@
+name: Hata bildir
+description: Bir şey beklediğin gibi çalışmadı
+labels: [bug]
+body:
+  - type: textarea
+    attributes: { label: Ne oldu?, description: Ne yaptın, ne bekliyordun, ne gördün? }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Makara sürümü, description: Ayarlar, Hakkında bölümünde yazar }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Windows sürümü ve ekran kartı }
+  - type: textarea
+    attributes: { label: Ekran görüntüsü, description: Görüntüyü buraya sürükleyebilirsin }

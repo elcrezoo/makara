@@ -8,15 +8,19 @@
     <link rel="stylesheet" href="/fonts/fonts.css" />
     <title>Makara</title>
     <style>
-      #acilis { position: fixed; inset: 0; z-index: 99; display: grid; place-content: center; justify-items: center; gap: 26px; background: #d6281f; color: #fff; transition: opacity 0.22s cubic-bezier(0.23, 1, 0.32, 1); -webkit-app-region: drag; }
-      #acilis[data-done] { opacity: 0; pointer-events: none; }
+      #acilis { position: fixed; inset: 0; z-index: 99; display: grid; place-content: center; justify-items: center; gap: 26px; background: #d6281f; color: #fff; clip-path: inset(0); transition: clip-path 0.5s cubic-bezier(0.77, 0, 0.175, 1), opacity 0.2s 0.42s; -webkit-app-region: drag; }
+      #acilis > * { transition: opacity 0.16s; }
+      /* Kırmızı zemin, ana ekranın sol paneline çekilir. */
+      #acilis[data-done] { clip-path: inset(52px calc(100% - 400px) 0 0); opacity: 0; pointer-events: none; }
+      #acilis[data-done] > * { opacity: 0; }
       #acilis svg { width: 168px; height: 168px; overflow: visible; }
       #acilis g { transform-origin: 28px 32px; animation: sar 1.1s cubic-bezier(0.77, 0, 0.175, 1) both; }
       #acilis .serit { transform-origin: 28px 60px; animation: ac 0.9s 0.12s cubic-bezier(0.23, 1, 0.32, 1) both; }
       #acilis b { font: 400 44px/1 'Archivo Black', sans-serif; letter-spacing: -0.03em; }
+      #acilis small { position: absolute; left: 0; right: 0; bottom: 32px; text-align: center; font: 500 14px/1 'Archivo Variable', sans-serif; }
       @keyframes sar { from { transform: rotate(-216deg); } }
       @keyframes ac { from { transform: scaleX(0.05); } }
-      @media (prefers-reduced-motion: reduce) { #acilis * { animation: none; } }
+      @media (prefers-reduced-motion: reduce) { #acilis * { animation: none; } #acilis { transition: opacity 0.2s; } #acilis[data-done] { clip-path: none; } }
     </style>
   </head>
   <body>
@@ -27,6 +31,7 @@
         <g><path fill="#fff" fill-rule="evenodd" d="M28 4a28 28 0 1 1 0 56a28 28 0 0 1 0-56ZM28 9.500a6 6 0 1 0 0 12a6 6 0 0 0 0-12ZM43.700 20.900a6 6 0 1 0 0 12a6 6 0 0 0 0-12ZM37.700 39.400a6 6 0 1 0 0 12a6 6 0 0 0 0-12ZM18.300 39.400a6 6 0 1 0 0 12a6 6 0 0 0 0-12ZM12.300 20.900a6 6 0 1 0 0 12a6 6 0 0 0 0-12ZM28 28.800a3.200 3.200 0 1 0 0 6.400a3.200 3.200 0 0 0 0-6.400Z" /></g>
       </svg>
       <b>Makara</b>
+      <small>Geliştirici: elcrezoo</small>
     </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

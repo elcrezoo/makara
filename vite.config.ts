@@ -9,7 +9,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: null,
-      workbox: { globPatterns: ['**/*.{js,css,html,woff2,svg,png}'], maximumFileSizeToCacheInBytes: 6_000_000 },
+      workbox: { globPatterns: ['**/*.{js,css,html,woff2,svg,png,jpg}'], maximumFileSizeToCacheInBytes: 6_000_000 },
       manifest: {
         name: 'Makara',
         short_name: 'Makara',

@@ -58,10 +58,11 @@
   "private": true,
   "type": "module",
   "main": "dist-electron/main.cjs",
-  "author": "Enes",
+  "author": "elcrezoo",
   "build": {
     "appId": "com.elcrezoo.makara",
     "productName": "Makara",
+    "copyright": "© 2026 elcrezoo",
     "directories": {
       "output": "release",
       "buildResources": "build"

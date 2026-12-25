@@ -1,4 +1,5 @@
 import { exportVideo, renderStill, videoExportSize } from './engine/exportVideo'
+import { FRAMES } from './engine/frames'
 import { FILTERS } from './engine/looks'
 import { EFFECTS, TRANSITIONS } from './engine/glsl'
 import { ANIMS, LOOPS } from './engine/anim'
@@ -7,7 +8,7 @@ import { FONTS } from './engine/text'
 import { TEXT_STYLES, applyStyle } from './engine/textStyles'
 import { VOICES } from './engine/voices'
 import { KEYED } from './keys'
-import { listen, markBeats, beatTimes, cutToBeats, placeCaptions } from './actions'
+import { setFrame, listen, markBeats, beatTimes, cutToBeats, placeCaptions } from './actions'
 import { LANGUAGES, SPEECH_MODELS } from './ai'
 import { ASPECT_SIZE, NO_ADJUST, newAudio, newText, newVideo, type Aspect, type AudioItem, type Clip, type Key, type Overlay, type TextLayer, type VideoDoc } from './model'
 import { TEMPLATES, sceneVars } from './scene'
@@ -142,7 +143,7 @@ function describe() {
   const src = (id: string) => (v.scenes[id] ? { scene: id, name: v.scenes[id].name } : { media: id, name: media[id]?.name, sourceDuration: media[id]?.duration || undefined })
   const strip = <T extends { mediaId: string; id: string }>({ mediaId, ...rest }: T) => ({ ...rest, source: src(mediaId) })
   return {
-    project: project.name, aspect: v.aspect, size: ASPECT_SIZE[v.aspect], duration: round(videoLength(v)),
+    project: project.name, aspect: v.aspect, frame: v.frame, size: ASPECT_SIZE[v.aspect], duration: round(videoLength(v)),
     clips: place(v.clips).map((p) => ({ timelineStart: round(p.start), timelineEnd: round(p.end), ...strip(p.clip) })),
     overlays: v.overlays.map((o) => ({ timelineEnd: round(overlayEnd(o)), ...strip(o) })),
     texts: v.texts, audio: v.audio.map((a) => ({ timelineEnd: round(overlayEnd(a)), ...strip(a) })),
@@ -232,10 +233,18 @@ const tools: Record<string, (a: Args) => unknown> = {
     }
     return { added: n }
   },
+  set_frame(a) {
+    video()
+    if (!a.frame || a.frame === 'none') return setFrame(null, null), describe()
+    const f = FRAMES.find((x) => x.id === a.frame)
+    if (!f) throw new Error(`"${a.frame}" çerçevesi yok. Olanlar: ${ids(FRAMES).join(', ')}`)
+    setFrame(null, { id: f.id, color: a.color === undefined ? f.color : (check('color', a.color, 'color') as string) })
+    return describe()
+  },
   list_looks: () => {
     const name = (l: { id: string; name: string }[]) => Object.fromEntries(l.map((x) => [x.id, x.name]))
     return {
-      transitions: name(TRANSITIONS), effects: name(EFFECTS), textStyles: name(TEXT_STYLES), animations: name(ANIMS), textLoops: name(LOOPS), voices: name(VOICES), sounds: name(SOUNDS),
+      transitions: name(TRANSITIONS), effects: name(EFFECTS), textStyles: name(TEXT_STYLES), animations: name(ANIMS), textLoops: name(LOOPS), voices: name(VOICES), sounds: name(SOUNDS), frames: name(FRAMES),
       fonts: FONTS.map((f) => f.family), filters: name(FILTERS),
     }
   },

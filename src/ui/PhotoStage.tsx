@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { drawTexts, withEffects } from '../engine/compose'
+import { drawBorder } from '../engine/frames'
 import { croppedSize, orientedSize } from '../engine/geometry'
 import type { Media } from '../engine/media'
 import { renderer } from '../engine/renderer'
@@ -37,7 +38,10 @@ export function PhotoStage({ photo, media }: { photo: PhotoDoc; media: Media }) 
     const ctx = c.getContext('2d')!
     const img = renderer().render(media.preview!, media.width, media.height, c.width, c.height, g, compare ? PLAIN : photo.look)
     ctx.drawImage(withEffects(img, cropping || compare ? [] : photo.effects), 0, 0)
-    if (!cropping && !compare) drawTexts(ctx, photo.texts)
+    if (!cropping && !compare) {
+      drawBorder(ctx, photo.frame)
+      drawTexts(ctx, photo.texts)
+    }
   }, [photo, media, cropping, compare, vw, vh, cw, fonts])
 
   return (

@@ -9,11 +9,14 @@ import {
 import { hasSaved, load, originOf, save, saveMedia } from './persist'
 import { applyStyle } from './engine/textStyles'
 import { splitKeys } from './keys'
+import { usePrefs } from './prefs'
 import { TEMPLATES } from './scene'
+import { buildTemplate, type Template } from './templates'
+import { SOUNDS, soundFile } from './engine/sounds'
 import { clipAt, clipsLength, moveClip, overlayEnd, parseSubtitles, splitAt, splitItem, videoLength } from './timeline'
 
 /** Soldaki kitaplık bölümü. */
-export type Lib = 'media' | 'audio' | 'text' | 'sticker' | 'effect' | 'transition' | 'filter' | 'scene' | 'crop'
+export type Lib = 'media' | 'frame' | 'audio' | 'text' | 'sticker' | 'effect' | 'transition' | 'filter' | 'scene' | 'crop'
 /** Sağdaki ayar sekmesi. */
 export type Tab = 'main' | 'color' | 'motion' | 'cutout' | 'style' | 'scene'
 export type SceneStatus = { progress: number } | { error: string }
@@ -186,6 +189,29 @@ export async function startBlank(aspect: Aspect = '9:16') {
   set({ lib: 'text' })
 }
 
+/** Şablondan yeni bir video kurar. Ses dosyası seçilirse müzik olur. */
+export async function startTemplate(t: Template, files: File[], words: string[]) {
+  await needProject(t.name)
+  const items = await importFiles(files)
+  const seen = items.filter((m) => m.kind !== 'audio')
+  if (!seen.length) {
+    if (!get().error) set({ error: 'Şablon için en az bir fotoğraf veya video seç.' })
+    return
+  }
+  const video = buildTemplate(t, seen.map((m) => ({ id: m.id, kind: kindOf(m), duration: m.duration })), words)
+  const length = videoLength(video)
+  for (const [id, at] of t.sounds ?? []) {
+    const name = `${SOUNDS.find((s) => s.id === id)!.name}.wav`
+    const m = Object.values(get().media).find((x) => x.name === name) ?? (await importBlob(name, soundFile(id)))
+    if (m) video.audio.push({ ...newAudio(m.id, at * length, m.duration, 0.7), fadeOut: 0 })
+  }
+  for (const m of items.filter((x) => x.kind === 'audio').slice(0, 1)) video.audio.push(newAudio(m.id, 0, Math.min(m.duration, length)))
+  video.library = Object.keys(get().media)
+  setMode('video')
+  fill({ video })
+  set({ itemId: video.clips[0].id, lib: 'text' })
+}
+
 /** Dosyayı projede tutar. Düzenleme sayılmaz, geri alınca kaybolmaz. */
 function keep(id: string) {
   const add = (d: Doc): Doc => (d.video && !d.video.library.includes(id) ? { ...d, video: { ...d.video, library: [...d.video.library, id] } } : d)
@@ -234,9 +260,8 @@ export async function importBlob(name: string, blob: Blob): Promise<Media | unde
   return m
 }
 
-const PHOTO_SECONDS = 4
 const kindOf = (m: Media) => m.kind as 'video' | 'image'
-export const mediaSeconds = (m: Media) => (m.kind === 'image' ? PHOTO_SECONDS : m.duration)
+export const mediaSeconds = (m: Media) => (m.kind === 'image' ? usePrefs.getState().photoSeconds : m.duration)
 
 /** Video ve fotoğraflar ana sıraya, ses dosyaları ses kanalına eklenir. */
 export function addClips(items: Media[]): string[] {
@@ -277,7 +302,7 @@ export async function openFiles(files: File[]) {
 
 function openPhoto(m: Media) {
   setMode('photo')
-  const photo: PhotoDoc = { mediaId: m.id, look: newLook(), geometry: newGeometry(), effects: [], texts: [] }
+  const photo: PhotoDoc = { mediaId: m.id, look: newLook(), geometry: newGeometry(), effects: [], texts: [], frame: null }
   if (get().doc.photo) edit(null, (d) => { d.photo = photo })
   else fill({ photo })
   set({ textId: null, lib: 'filter' })

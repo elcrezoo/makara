@@ -4,6 +4,8 @@ import { exportAudio, exportGif, exportVideo, videoExportSize } from '../engine/
 import { saveBlob } from '../save'
 import { prepareScenes, useStore } from '../store'
 import { videoLength } from '../timeline'
+import { usePrefs } from '../prefs'
+import { Sponsor } from './Sponsor'
 import { Choice, Slider } from './controls'
 
 const stamp = () => {
@@ -18,14 +20,16 @@ type Result = { blob: Blob; name: string; url: string }
 export function ExportDialog({ onClose }: { onClose: () => void }) {
   const { doc, media, project } = useStore()
   const ref = useRef<HTMLDialogElement>(null)
+  const prefs = usePrefs.getState()
   const abort = useRef<AbortController | null>(null)
-  const [format, setFormat] = useState<PhotoFormat>('jpeg')
-  const [quality, setQuality] = useState(92)
+  const [format, setFormat] = useState<PhotoFormat>(prefs.format)
+  const [quality, setQuality] = useState(prefs.quality)
   const [long, setLong] = useState(0)
-  const [short, setShort] = useState(1080)
-  const [fps, setFps] = useState(30)
-  const [level, setLevel] = useState(1)
+  const [short, setShort] = useState(prefs.short)
+  const [fps, setFps] = useState(prefs.fps)
+  const [level, setLevel] = useState(prefs.level)
   const [kind, setKind] = useState<'mp4' | 'gif' | 'wav'>('mp4')
+  const [where, setWhere] = useState<string | null>(null)
   const [progress, setProgress] = useState<number | null>(null)
   const [result, setResult] = useState<Result | null>(null)
   const [error, setError] = useState('')
@@ -42,7 +46,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
 
   const save = async (r: Result) => {
     try {
-      await saveBlob(r.blob, r.name)
+      setWhere(await saveBlob(r.blob, r.name))
     } catch (e) {
       setError(`Dosya kaydedilemedi: ${e instanceof Error ? e.message : e}`)
     }
@@ -82,8 +86,10 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         <>
           {photo || kind === 'gif' ? <img src={result.url} alt="Kaydedilen görüntü" /> : kind === 'wav' ? <audio src={result.url} controls /> : <video src={result.url} controls playsInline />}
           <p>{result.name}, {size(result.blob)}</p>
+          <Sponsor place="kayit" />
           {error && <p className="error" role="alert">{error}</p>}
           <div className="row end">
+            {where && window.desktop && <button className="btn" onClick={() => void window.desktop!.reveal(where)}>Klasörde göster</button>}
             <button className="btn" onClick={() => void save(result)}>{window.desktop ? 'Yeniden kaydet' : 'Yeniden indir'}</button>
             <button className="btn primary" onClick={() => ref.current?.close()}>Tamam</button>
           </div>
@@ -92,6 +98,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         <>
           <progress max={1} value={photo ? undefined : progress} />
           <p role="status">{photo ? 'Kaydediliyor' : `Video hazırlanıyor, %${Math.floor(progress * 100)}. Uygulama açık kalsın.`}</p>
+          {video && kind !== 'wav' && <Sponsor place="kayit" />}
           {video && <div className="row end"><button className="btn" onClick={() => abort.current?.abort()}>İptal et</button></div>}
         </>
       ) : (

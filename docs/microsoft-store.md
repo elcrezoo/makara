@@ -2,6 +2,8 @@
 
 Store paketi her güncellemede üretilir: **Actions** sayfasında son çalışmayı aç, altındaki `microsoft-store` dosyasını indir. İçinde `Makara-Store-….appx` vardır. Store paketi kendisi imzalar, sertifika almak gerekmez.
 
+Zor değil: Microsoft'un [açıklamasına göre](https://learn.microsoft.com/en-us/windows/apps/publish/faq/get-started-with-the-microsoft-store) yeni kayıt akışı ücretsiz, inceleme en fazla üç iş günü sürüyor. Hesabı açıp kimliğini doğrulamak sana kalıyor.
+
 ## Bir kez yapılacaklar
 
 1. [Partner Center](https://partner.microsoft.com/dashboard) üzerinden geliştirici hesabı aç.
@@ -30,7 +32,7 @@ Ayırdığın ad farklıysa `displayName` değerini de değiştir. Şu anki değ
 
 Makara ile videolarını kes, birleştir, müzik ve yazı ekle, Reels, TikTok, Shorts ya da YouTube ölçüsünde kaydet.
 
-31 geçiş, 30 efekt, 22 yazı stili ve 14 hareketli sahne hazır gelir. Konuşmadan otomatik altyazı çıkarır, fotoğrafın arka planını siler, yeşil perdeyi temizler. Anahtar karelerle kendi hareketini kurarsın.
+12 video şablonu, 17 çerçeve, 31 geçiş, 30 efekt, 22 yazı stili ve 14 hareketli sahne hazır gelir. Konuşmadan otomatik altyazı çıkarır, fotoğrafın arka planını siler, yeşil perdeyi temizler. Anahtar karelerle kendi hareketini kurarsın.
 
 Bütün işlem bilgisayarında yapılır. Dosyaların hiçbir yere yüklenmez.
 

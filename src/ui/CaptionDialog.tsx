@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { autoCaptions } from '../actions'
 import { LANGUAGES, SPEECH_MODELS } from '../ai'
+import { usePrefs } from '../prefs'
 import { addToVideo } from '../store'
 import { styleSample, useStyleFonts } from './Library'
 import { Choice, FileButton, Swatches } from './controls'
@@ -10,8 +11,8 @@ const LOOKS = ['altyazi', 'etiket', 'fosfor', 'cizgiroman', 'neon', 'golgeli']
 
 export function CaptionDialog({ onClose }: { onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
-  const [model, setModel] = useState(SPEECH_MODELS[1].id)
-  const [language, setLanguage] = useState('turkish')
+  const [model, setModel] = useState(usePrefs.getState().model)
+  const [language, setLanguage] = useState(usePrefs.getState().language)
   const [source, setSource] = useState<'clips' | 'all'>('clips')
   const [style, setStyle] = useState('altyazi')
   const [highlight, setHighlight] = useState('#ffd23f')

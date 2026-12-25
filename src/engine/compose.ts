@@ -2,6 +2,7 @@ import { valueAt } from '../keys'
 import type { Blend, Clip, Effect, Overlay, TextLayer, VideoDoc } from '../model'
 import { clipsAt, overlayEnd } from '../timeline'
 import { applyPose, poseAt } from './anim'
+import { drawBorder } from './frames'
 import { fx } from './fx'
 import { fitClip, overlaySize } from './geometry'
 import type { Renderer, Source } from './renderer'
@@ -111,6 +112,7 @@ export function drawFrame(ctx: Ctx, r: Renderer, v: VideoDoc, t: number, frameOf
     ctx.fillRect(0, 0, W, H)
   }
   for (const { o, f } of over) drawOverlay(ctx, r, o, f!, t, seed)
+  drawBorder(ctx, v.frame)
   drawTexts(ctx, v.texts, t)
   return true
 }

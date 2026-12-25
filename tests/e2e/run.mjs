@@ -23,6 +23,8 @@ const page = await context.newPage()
 page.setDefaultTimeout(8000)
 let step = ''
 const problems = []
+// Reklam listesi ağdan gelir; test sabit bir kopya kullanır.
+await page.route('**/makara/main/reklam/**', (r) => r.fulfill({ json: [{ id: 'deneme', yer: ['ana'], baslik: 'Deneme sponsoru', metin: 'Kısa tanıtım', dugme: 'Siteye git', baglanti: 'https://example.com' }, { id: 'eski', yer: ['ana'], baslik: 'Süresi dolmuş', metin: 'x', dugme: 'x', baglanti: 'https://example.com', bitis: '2020-01-01' }] }))
 page.on('pageerror', (e) => problems.push(String(e)))
 page.on('console', (m) => m.type() === 'error' && step !== 'kapanan sayfa' && problems.push(`${step}: ${m.text()} ${m.location().url}`))
 
@@ -50,6 +52,12 @@ const volume = (f, from, to) => Number(/mean_volume: (-?[\d.]+)/.exec(execFileSy
 const steps = {
   async 'bozuk dosya anlaşılır hata verir'() {
     await page.goto('http://localhost:4179')
+    await page.getByText('Deneme sponsoru').waitFor()
+    assert.equal(await page.getByText('Süresi dolmuş').count(), 0)
+    await btn('Reklamı kapat').click()
+    await page.reload()
+    await page.getByRole('heading', { name: 'Şablonla başla' }).waitFor()
+    assert.equal(await page.getByText('Deneme sponsoru').count(), 0)
     await pick('Dosya seç', ['bozuk.mp4'])
     await page.getByRole('alert').getByText('bozuk.mp4 açılamadı').waitFor()
     await btn('Kapat').click()
@@ -148,6 +156,29 @@ const steps = {
     await page.locator('.clock').getByText('/ 0:08,0').waitFor()
     await page.waitForTimeout(500)
     assert.ok((await pixel(0.5, 0.5))[3] === 255)
+  },
+  async 'şablondan video kurulur, çerçevesi ve yazıları değişir'() {
+    const other = await page.context().browser().newContext({ viewport: { width: 1440, height: 900 } })
+    const p = await other.newPage()
+    p.on('pageerror', (e) => problems.push(String(e)))
+    await p.route('**/makara/main/reklam/**', (r) => r.fulfill({ json: [] }))
+    await p.goto('http://localhost:4179')
+    await p.getByRole('button', { name: 'Doğum günü şablonu' }).click()
+    await p.getByLabel('1. yazı').fill('Mutlu yıllar')
+    const [c] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('button', { name: 'Dosyaları seç' }).click()])
+    await c.setFiles([file('foto.jpg'), file('yatay.mp4')])
+    await p.locator('.item.clip').nth(5).waitFor()
+    assert.equal(await p.locator('.item.clip').count(), 6)
+    await p.locator('.item.text', { hasText: 'Mutlu yıllar' }).waitFor()
+    const edge = () => p.locator('.frame canvas').evaluate((c) => [...c.getContext('2d').getImageData(4, Math.floor(c.height / 2), 1, 1).data].slice(0, 3))
+    await p.getByRole('tab', { name: 'Çerçeve' }).click()
+    await p.getByRole('button', { name: 'Kalın' }).click()
+    await p.waitForTimeout(600)
+    assert.deepEqual(await edge(), [255, 255, 255])
+    await p.getByRole('button', { name: 'Çerçeveyi kaldır' }).click()
+    await p.waitForTimeout(600)
+    assert.notDeepEqual(await edge(), [255, 255, 255])
+    await other.close()
   },
 }
 

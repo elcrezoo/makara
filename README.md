@@ -1,65 +1,55 @@
-<p><img src="public/icon.svg" width="96" alt="Makara logosu"></p>
+<div align="center">
+
+<img src="public/icon.svg" width="112" alt="Makara logosu">
 
 # Makara
 
-Windows için ücretsiz video ve fotoğraf düzenleyici. Zaman çizgisinde keser, birleştirir, geçiş, efekt, yazı ve ses eklersin; hazır hareketli sahnelerle başlık ve tanıtım yaparsın. Dosyaların bilgisayarından çıkmaz.
+Windows için ücretsiz video ve fotoğraf düzenleyici.<br>
+Hesap istemez, filigran koymaz, dosyaların bilgisayarından çıkmaz.
 
-## Kurulum
+[![Windows](https://github.com/elcrezoo/makara/actions/workflows/windows.yml/badge.svg)](https://github.com/elcrezoo/makara/actions/workflows/windows.yml)
 
-[Son sürüm](../../releases/latest) sayfasından `Makara-Kurulum` dosyasını indirip çalıştır. Sonraki sürümler uygulamanın içinden iner. Dosya henüz dijital olarak imzalı değil, bu yüzden Windows ilk kurulumda uyarabilir: **Ek bilgi**, sonra **Yine de çalıştır**.
+**[Son sürümü indir](https://github.com/elcrezoo/makara/releases/latest)** · [Neler yapıyor](#neler-yapıyor) · [Geliştirme](docs/gelistirme.md) · [Gizlilik](GIZLILIK.md)
 
-Projeler `Belgeler/Makara` klasöründe durur. Video ve fotoğraflar kopyalanmaz; yerlerini değiştirirsen proje onları bulamaz.
+<img src="docs/gorsel/kurgu.jpg" alt="Makara kurgu ekranı: solda geçişler, ortada önizleme, sağda klip ayarları, altta zaman çizgisi">
+
+</div>
+
+## Şablonla başla ya da sıfırdan kur
+
+Bir şablon seç, yazılarını değiştir, fotoğraf ve videolarını ver. Makara süreleri, geçişleri, çerçeveyi ve sesleri yerleştirir; sonrasında her şeyi zaman çizgisinde değiştirebilirsin.
+
+<img src="docs/gorsel/ana.jpg" alt="Ana ekran: hazır video şablonları">
 
 ## Neler yapıyor
 
-- **Kurgu:** bölme, kırpma, sıralama, hız, yatay çevirme, kareyi dondurma, üst katmanlar, karışım modları, müziğin vuruşuna göre kesme
-- **Geçiş ve efekt:** 31 geçiş, 30 görüntü efekti, hazır filtreler ve renk ayarları
-- **Animasyon:** giriş, çıkış ve döngü animasyonları, konum, boyut, dönüş ve saydamlık için anahtar kareler
-- **Yazı:** 22 hazır stil, 18 yazı tipi, harf harf ve kelime kelime canlanan yazılar, çıkartmalar
-- **Altyazı:** konuşmadan otomatik altyazı, SRT dosyası açma
-- **Kesme:** fotoğrafta arka planı silme, yeşil ve mavi perde, 6 maske
-- **Ses:** müzik kanalları, 20 ses efekti, ses kaydı, ses değiştirme
-- **Sahneler:** 14 hareketli şablon; formdan ya da HTML ile değiştirilir
-- **Fotoğraf:** filtre, renk, efekt, kırpma, ufuk düzeltme, yazı
-- **Kayıt:** MP4, GIF, yalnız ses (WAV), JPG, PNG, WebP
+| | |
+| --- | --- |
+| **Kurgu** | Bölme, kırpma, sıralama, hız, kareyi dondurma, üst katmanlar, karışım modları, kesmeleri müziğin vuruşuna uydurma |
+| **Şablon ve çerçeve** | 12 video şablonu, 14 hareketli sahne, her ölçüye uyan 17 çerçeve |
+| **Geçiş ve efekt** | 31 geçiş, 30 görüntü efekti, filtreler ve ayrıntılı renk ayarı |
+| **Animasyon** | Giriş, çıkış ve döngü hareketleri; konum, boyut, dönüş ve saydamlık için anahtar kareler |
+| **Yazı** | 22 stil, 18 yazı tipi, harf harf ve kelime kelime canlanan yazılar, çıkartmalar |
+| **Altyazı** | Konuşmadan otomatik altyazı, söylenen kelimeyi vurgulama, SRT dosyası açma |
+| **Kesme** | Fotoğrafta arka plan silme, yeşil ve mavi perde, 6 maske |
+| **Ses** | Çok kanallı müzik, 20 ses efekti, ses kaydı, ses değiştirme |
+| **Fotoğraf** | Filtre, renk, efekt, kırpma, ufuk düzeltme, yazı, çerçeve |
+| **Kayıt** | 4K'ya kadar MP4, GIF, yalnız ses (WAV), JPG, PNG, WebP |
 
-Otomatik altyazı ve arka plan silme bilgisayarında çalışır. Gereken model ilk kullanımda bir kez indirilir.
+<img src="docs/gorsel/karanlik.jpg" alt="Koyu görünümde çerçeve seçimi">
+
+## Kurulum
+
+1. [Son sürüm](https://github.com/elcrezoo/makara/releases/latest) sayfasından `Makara-Kurulum` dosyasını indir ve çalıştır.
+2. Dosya henüz dijital olarak imzalı değil. Windows uyarırsa **Ek bilgi**, sonra **Yine de çalıştır** seç.
+
+Sonraki sürümler uygulamanın içinden iner. Projeler `Belgeler/Makara` klasöründe durur. Kullandığın dosyalar kopyalanmaz; yerlerini değiştirirsen proje onları bulamaz.
+
+Otomatik altyazı ve arka plan silme de bilgisayarında çalışır. Gereken model ilk kullanımda bir kez indirilir.
 
 ## Yapay zekâ ile kullanma
 
-Sağ üstteki robot simgesine bas, çıkan ayarı MCP destekleyen bir yapay zekâ uygulamasına ekle. Araç; proje açar, dosya, yazı, efekt, altyazı ve sahne ekler, kareleri görüp düzeltir, videoyu kaydeder. Her adım açık olan uygulamada görünür ve geri alınabilir.
-
-Aynı araçlar komut satırından da çalışır (kaynak koddan):
-
-```sh
-npm run build:desktop
-node dist-electron/makara.cjs araçlar
-MAKARA_APP=node_modules/electron/dist/electron MAKARA_APP_ARGS=. node dist-electron/makara.cjs new_project '{"name":"Tanıtım","aspect":"9:16"}'
-```
-
-## Kendi sahneni yazma
-
-Sahne, tek bir HTML sayfasıdır. Saati uygulama yürütür ve sayfayı kare kare çizer, bu yüzden sonuç her bilgisayarda aynıdır.
-
-```html
-<html data-composition-variables='[{"id":"yazi","type":"text","label":"Yazı","default":"Merhaba"}]'>
-<body>
-  <h1 data-var="yazi"></h1>
-  <script>
-    const h = document.querySelector('h1')
-    makara.onFrame(({ frame, time, progress }) => {
-      h.style.opacity = makara.interpolate(frame, [0, 15], [0, 1])
-      h.style.transform = `scale(${makara.spring(time)})`
-    })
-  </script>
-</body>
-</html>
-```
-
-- CSS animasyonları ve `data-start`, `data-duration` ile zamanlanan öğeler de çalışır.
-- Değişken türleri: `text`, `lines`, `number`, `color`, `image`.
-- Zemin vermezsen sahne saydam olur ve videonun üstüne konabilir.
-- Boyutları `vmin` ile ver ki her kare oranında düzgün dursun.
+Sağ üstteki robot simgesine bas, çıkan ayarı MCP destekleyen bir yapay zekâ uygulamasına ekle. Araç; proje açar, dosya, yazı, efekt, çerçeve, altyazı ve sahne ekler, kareleri görüp düzeltir, videoyu kaydeder. Her adım açık olan uygulamada görünür ve geri alınabilir.
 
 ## Kısayollar
 
@@ -75,31 +65,19 @@ Sahne, tek bir HTML sayfasıdır. Saati uygulama yürütür ve sayfayı kare kar
 | Ctrl+Z, Ctrl+Shift+Z | Geri al, yinele |
 | Ctrl+S | Kaydet |
 
-## Geliştirme
+## Belgeler
 
-Node.js 22 gerekir.
+- [Geliştirme](docs/gelistirme.md): kurulum, testler, kodun düzeni, şablon ve çerçeve ekleme
+- [Kendi sahneni yazma](docs/sahne-yazma.md): HTML ile hareketli sahne
+- [Microsoft Store hazırlığı](docs/microsoft-store.md)
+- [Reklam alanı](docs/reklam.md)
+- [Gizlilik politikası](GIZLILIK.md)
 
-```sh
-npm install
-npm run desktop        # masaüstü uygulamasını açar
-npm run dev            # tarayıcı sürümü (sahneler ve MCP yok)
-npm run dist           # Windows'ta kurulum dosyası üretir
-npm run store          # Windows'ta Microsoft Store paketi üretir
-npm test               # hesaplamalar
-npm run test:desktop   # masaüstü uygulamasını baştan sona dener
-npm run build && npm run test:e2e   # tarayıcı sürümü (Chrome ve ffmpeg gerekir)
-```
+## Sırada ne var
 
-- `electron/`: masaüstü kabuğu, sahne çizimi, güncelleme, komut satırı ve MCP köprüsü
-- `src/engine/compose.ts`: bir kareyi çizer; önizleme ve kayıt aynı kodu kullanır
-- `src/engine/fx.ts`, `src/engine/glsl.ts`: geçişler, efektler, perde ve maske
-- `src/engine/player.ts`, `src/engine/exportVideo.ts`: canlı oynatma ve kayıt
-- `src/ai/`: konuşma tanıma ve arka plan silme
-- `src/scene/`: sahne çalışma ortamı ve şablonlar
-- `src/agent.ts`, `src/agentTools.ts`: yapay zekâ araçları
-- `src/timeline.ts`, `src/keys.ts`, `src/store.ts`: zaman çizgisi, anahtar kareler, belge ve geri alma
-
-`main` dalına giden her güncelleme Windows'ta denenir ve yeni sürüm olarak yayınlanır.
+- Microsoft Store sürümü
+- İsteğe bağlı hesap ve projeleri cihazlar arasında eşitleme
+- Videoda arka plan silme
 
 ## Bilinen sınırlar
 
@@ -107,4 +85,8 @@ npm run build && npm run test:e2e   # tarayıcı sürümü (Chrome ve ffmpeg ger
 - Arka plan silme yalnız fotoğraflarda çalışır; videoda yeşil perde kullanılır.
 - Kayıt bellekte hazırlanır; çok uzun videolarda bellek yetmeyebilir.
 
-[Gizlilik](GIZLILIK.md) · [Microsoft Store hazırlığı](docs/microsoft-store.md)
+## Katkı ve teşekkür
+
+Hata ve önerilerini [Issues](https://github.com/elcrezoo/makara/issues) sayfasına yazabilirsin.
+
+Geliştirici: [elcrezoo](https://github.com/elcrezoo). Şablon örneklerindeki fotoğraflar kamu malı ya da CC0: kedi (Stefan van der Walt), kahve (Rachel Michetti), roket (SpaceX). Yazı tipleri açık lisanslıdır ([Fontsource](https://fontsource.org)). Çerçeve, çıkartma ve ses efektleri bu proje için üretildi.

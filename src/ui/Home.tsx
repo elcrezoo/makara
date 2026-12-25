@@ -4,6 +4,8 @@ import type { ProjectInfo } from '../../electron/bridge'
 import { ASPECT_SIZE, type Aspect } from '../model'
 import { addToVideo, openFiles, openProject, replacePhoto, startBlank, useStore } from '../store'
 import { FileButton } from './controls'
+import { Sponsor } from './Sponsor'
+import { Templates } from './Templates'
 
 const when = new Intl.DateTimeFormat('tr', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
 const USE: Record<Aspect, string> = { '9:16': 'Reels, TikTok, Shorts', '4:5': 'Instagram akışı', '1:1': 'Kare gönderi', '16:9': 'YouTube' }
@@ -15,7 +17,7 @@ export function Home({ mode }: { mode: 'photo' | 'video' | null }) {
   useEffect(() => { if (!mode) load() }, [mode])
   const accept = mode === 'photo' ? 'image/*' : 'video/*,image/*,audio/*'
   return (
-    <main className="start" data-projects={projects.length > 0}>
+    <main className="start">
       <div className="start-main">
         <h2>{mode === 'photo' ? 'Düzenleyeceğin fotoğrafı aç' : mode === 'video' ? 'Videona klip ekle' : 'Makarayı sar, videonu kur'}</h2>
         <p>Dosyayı buraya sürükleyebilirsin. Dosyaların bu cihazda kalır, hiçbir yere yüklenmez.</p>
@@ -32,20 +34,25 @@ export function Home({ mode }: { mode: 'photo' | 'video' | null }) {
               const [w, h] = ASPECT_SIZE[a]
               return (
                 <button key={a} onClick={() => void startBlank(a)} aria-label={`Boş ${a} video, ${USE[a]}`}>
-                  <span style={{ aspectRatio: `${w} / ${h}`, height: Math.min(92, (92 * h) / w) }} />
-                  <b>{a}</b>{USE[a]}
+                  <span style={{ aspectRatio: `${w} / ${h}`, height: Math.min(40, (40 * h) / w) }} />
+                  <div><b>{a}</b>{USE[a]}</div>
                 </button>
               )
             })}
           </div>
         )}
+        <p className="maker">Geliştirici: <a href="https://github.com/elcrezoo" target="_blank" rel="noreferrer">elcrezoo</a></p>
       </div>
-      {projects.length > 0 && (
-        <section className="projects" aria-label="Projeler">
-          <h3>Projelerin</h3>
-          <ul>{projects.map((p) => <Project key={p.dir} p={p} reload={load} />)}</ul>
-        </section>
-      )}
+      <div className="start-side">
+        {projects.length > 0 && !mode && (
+          <section className="projects" aria-label="Projeler">
+            <h3>Projelerin</h3>
+            <ul>{projects.map((p) => <Project key={p.dir} p={p} reload={load} />)}</ul>
+          </section>
+        )}
+        {mode !== 'photo' && <Templates />}
+        <Sponsor place="ana" />
+      </div>
     </main>
   )
 }

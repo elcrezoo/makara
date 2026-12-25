@@ -207,6 +207,20 @@ async function save(data: ArrayBuffer, name: string, path?: string) {
   return target
 }
 
+async function saveTo(data: ArrayBuffer, folder: string, name: string) {
+  const file = basename(name)
+  const ext = extname(file)
+  for (let i = 1; ; i++) {
+    const target = join(folder, i === 1 ? file : `${file.slice(0, file.length - ext.length)} (${i})${ext}`)
+    try {
+      await writeFile(target, new Uint8Array(data), { flag: 'wx' })
+      return target
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
+    }
+  }
+}
+
 // --- Yapay zekâ bağlantısı ------------------------------------------------------
 
 function agentInfo(): AgentInfo {
@@ -274,8 +288,16 @@ else {
     session.defaultSession.setPermissionRequestHandler((_w, permission, done) => done(permission === 'clipboard-sanitized-write' || permission === 'media'))
 
     const handlers: Record<string, (...a: never[]) => unknown> = {
-      register, listProjects, createProject, writeProject, save, agentInfo, addFile, renameProject, checkUpdate, installUpdate,
+      register, listProjects, createProject, writeProject, save, saveTo, agentInfo, addFile, renameProject, checkUpdate, installUpdate,
       appInfo: () => ({ version: app.getVersion(), store: !!process.windowsStore }),
+      chooseFolder: async () => {
+        const r = await dialog.showOpenDialog(win!, { properties: ['openDirectory', 'createDirectory'] })
+        return r.canceled ? null : r.filePaths[0]
+      },
+      openProjects: async () => {
+        await mkdir(root(), { recursive: true })
+        await shell.openPath(root())
+      },
       trashProject: async (dir: string) => shell.trashItem(dirname(projectFile(dir))),
       setTheme: (dark: boolean) => {
         nativeTheme.themeSource = dark ? 'dark' : 'light'

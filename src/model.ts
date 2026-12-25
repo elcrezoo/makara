@@ -76,7 +76,10 @@ export type Chroma = { on: boolean; color: string; similarity: number; smooth: n
 export type Mask = { kind: 'none' | 'circle' | 'rect' | 'split' | 'band' | 'heart' | 'star'; size: number; feather: number; round: number; rotation: number; invert: boolean }
 export type Blend = 'normal' | 'screen' | 'multiply' | 'overlay' | 'lighten' | 'darken' | 'add' | 'difference'
 
-export type PhotoDoc = { mediaId: string; look: Look; geometry: Geometry; effects: Effect[]; texts: TextLayer[] }
+/** Bütün görüntünün üstüne çizilen çerçeve. */
+export type Border = { id: string; color: string } | null
+
+export type PhotoDoc = { mediaId: string; look: Look; geometry: Geometry; effects: Effect[]; texts: TextLayer[]; frame: Border }
 
 export type Fit = 'blur' | 'contain' | 'cover'
 
@@ -148,7 +151,7 @@ export type Scene = { id: string; name: string; html: string; vars: Record<strin
 
 export type Aspect = '9:16' | '4:5' | '1:1' | '16:9'
 
-export type VideoDoc = { aspect: Aspect; clips: Clip[]; overlays: Overlay[]; texts: TextLayer[]; audio: AudioItem[]; scenes: Record<string, Scene>; library: string[] }
+export type VideoDoc = { aspect: Aspect; clips: Clip[]; overlays: Overlay[]; texts: TextLayer[]; audio: AudioItem[]; scenes: Record<string, Scene>; library: string[]; frame: Border }
 
 export type Doc = { mode: 'photo' | 'video'; photo: PhotoDoc | null; video: VideoDoc | null }
 
@@ -198,7 +201,7 @@ export const newAudio = (mediaId: string, start: number, duration: number, volum
   id: uid(), mediaId, start, in: 0, out: duration, volume, voice: 'none', fadeIn: 0, fadeOut: 1.5, beats: [],
 })
 
-export const newVideo = (aspect: Aspect): VideoDoc => ({ aspect, clips: [], overlays: [], texts: [], audio: [], scenes: {}, library: [] })
+export const newVideo = (aspect: Aspect): VideoDoc => ({ aspect, clips: [], overlays: [], texts: [], audio: [], scenes: {}, library: [], frame: null })
 
 /** Eski sürümle kaydedilmiş çalışmaları bugünkü yapıya getirir. */
 export function upgradeDoc(d: Doc): Doc {
@@ -213,7 +216,7 @@ export function upgradeDoc(d: Doc): Doc {
     return { ...newText(), ...t, style }
   }
   const v = d.video as (VideoDoc & { music?: { mediaId: string; volume: number; offset: number; fadeOut: boolean } | null }) | null
-  if (d.photo) Object.assign(d.photo, { texts: d.photo.texts.map(text), effects: d.photo.effects ?? [] })
+  if (d.photo) Object.assign(d.photo, { texts: d.photo.texts.map(text), effects: d.photo.effects ?? [], frame: d.photo.frame ?? null })
   if (v) {
     const { music, ...rest } = v
     const audio = v.audio ?? (music

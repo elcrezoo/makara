@@ -1,13 +1,14 @@
-import { AudioLines, Captions, CirclePlay, Clapperboard, Crop, Film, Layers, Mic, Music2, Plus, Sparkles, Square, Sticker, Type, Wand2, Blend } from 'lucide-react'
+import { AudioLines, Captions, CirclePlay, Clapperboard, Crop, Film, Frame, Layers, Mic, Music2, Plus, Sparkles, Square, Sticker, Type, Wand2, Blend } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { addShape, addSound, addSticker, addStyledText, cutClip, record, setEffect, setTransition, target, transitionEverywhere, type Recording } from '../actions'
+import { addShape, addSound, addSticker, addStyledText, cutClip, record, setEffect, setFrame, setTransition, target, transitionEverywhere, type Recording } from '../actions'
+import { FRAMES, drawBorder } from '../engine/frames'
 import { fx } from '../engine/fx'
 import { EFFECTS, TRANSITIONS } from '../engine/glsl'
 import type { Media } from '../engine/media'
 import { SOUNDS, soundFile } from '../engine/sounds'
 import { drawText, loadFonts } from '../engine/text'
 import { TEXT_STYLES, applyStyle } from '../engine/textStyles'
-import { newText, type Effect, type Look, type VideoDoc } from '../model'
+import { newText, type Border, type Effect, type Look, type VideoDoc } from '../model'
 import { addClips, addOverlay, addToVideo, editClip, editPhoto, editVideo, useStore, type Lib } from '../store'
 import { formatTime } from '../timeline'
 import { editTarget } from '../actions'
@@ -21,10 +22,10 @@ import { SceneGallery } from './ScenePanel'
 
 const LIBS: Record<Lib, [string, typeof Crop]> = {
   media: ['Medya', Film], audio: ['Ses', Music2], text: ['Yazı', Type], sticker: ['Çıkartma', Sticker], effect: ['Efekt', Wand2],
-  transition: ['Geçiş', Blend], filter: ['Filtre', Sparkles], scene: ['Sahne', Clapperboard], crop: ['Kırp', Crop],
+  transition: ['Geçiş', Blend], filter: ['Filtre', Sparkles], frame: ['Çerçeve', Frame], scene: ['Sahne', Clapperboard], crop: ['Kırp', Crop],
 }
-const VIDEO: Lib[] = ['media', 'audio', 'text', 'sticker', 'effect', 'transition', 'filter', ...(window.desktop ? ['scene' as const] : [])]
-const PHOTO: Lib[] = ['filter', 'effect', 'crop', 'text', 'sticker']
+const VIDEO: Lib[] = ['media', 'audio', 'text', 'sticker', 'frame', 'effect', 'transition', 'filter', ...(window.desktop ? ['scene' as const] : [])]
+const PHOTO: Lib[] = ['filter', 'effect', 'crop', 'frame', 'text', 'sticker']
 
 export function Library() {
   const { doc, lib, media } = useStore()
@@ -44,6 +45,7 @@ export function Library() {
         {active === 'audio' && <AudioLib />}
         {active === 'text' && <TextLib video={!!v} />}
         {active === 'sticker' && <StickerLib video={!!v} />}
+        {active === 'frame' && <FrameLib frame={doc.mode === 'photo' ? doc.photo!.frame : v!.frame} />}
         {active === 'effect' && <EffectLib />}
         {active === 'transition' && <TransitionLib video={v!} />}
         {active === 'filter' && <FilterLib />}
@@ -175,6 +177,38 @@ function StickerLib({ video }: { video: boolean }) {
 }
 
 const groups = <T extends { group: string }>(l: T[]) => [...new Set(l.map((x) => x.group))].map((g) => [g, l.filter((x) => x.group === g)] as const)
+
+function FrameLib({ frame }: { frame: Border }) {
+  const { doc } = useStore()
+  const [thumb] = useThumbs([doc.mode === 'photo' ? doc.photo?.mediaId : doc.video?.clips[0]?.mediaId])
+  const paint = (key: string | null) => (color: string) => frame && setFrame(key, { ...frame, color })
+  return (
+    <>
+      {frame ? (
+        <>
+          <Swatches label="Çerçeve rengi" value={frame.color} onPick={paint(null)} onDrag={paint('frame-color')} />
+          <button className="btn wide" onClick={() => setFrame(null, null)}>Çerçeveyi kaldır</button>
+        </>
+      ) : <p className="hint">Çerçeve {doc.mode === 'photo' ? 'fotoğrafın' : 'videonun'} tamamını sarar, yazılar üstünde kalır.</p>}
+      {groups(FRAMES).map(([g, list]) => (
+        <div key={g}>
+          <h3>{g}</h3>
+          <div className="tiles" role="group" aria-label={g}>
+            {list.map((f) => (
+              <button key={f.id} aria-pressed={frame?.id === f.id} onClick={() => setFrame(null, frame?.id === f.id ? null : { id: f.id, color: f.color })}>
+                <span className="shot">
+                  <Preview still={0} seconds={1} deps={[thumb]} draw={(ctx) => { ctx.drawImage(thumb, 0, 0); drawBorder(ctx, f) }} />
+                  {frame?.id === f.id && <Mark />}
+                </span>
+                <span>{f.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </>
+  )
+}
 
 function EffectLib() {
   const { doc } = useStore()

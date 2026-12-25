@@ -4,7 +4,7 @@ import { beatsOf } from './engine/listen'
 import { SOUNDS, soundFile, wav } from './engine/sounds'
 import { applyStyle } from './engine/textStyles'
 import { SHAPES, shapeFile } from './shapes'
-import { newAudio, newClip, newText, uid, type AudioItem, type Clip, type Overlay, type TextLayer } from './model'
+import { newAudio, newClip, newText, uid, type AudioItem, type Border, type Clip, type Overlay, type TextLayer } from './model'
 import { addOverlay, edit, editAudio, editClip, editOverlay, editPhoto, editVideo, findItem, importBlob, textsOf, useStore } from './store'
 import { clipAt, clipLength, fitToBeats, localTime, place, splitAt, videoLength } from './timeline'
 
@@ -61,6 +61,11 @@ export function setTransition(kind: string) {
 export function transitionEverywhere() {
   const c = cutClip()
   if (c) editVideo(null, (v) => { for (const x of v.clips.slice(1)) x.transition = { ...c.transition } })
+}
+
+/** Aynı çerçeve yeniden seçilince kalkar. */
+export function setFrame(key: string | null, frame: Border) {
+  edit(key, (d) => { const x = d.mode === 'photo' ? d.photo : d.video; if (x) x.frame = frame })
 }
 
 const lastSecond = () => Math.max(0, videoLength(get().doc.video!))

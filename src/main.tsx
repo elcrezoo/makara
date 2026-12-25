@@ -16,6 +16,6 @@ if (splash) {
   const least = new Promise((r) => setTimeout(r, Math.max(0, 1100 - performance.now())))
   void Promise.all([least, document.fonts.load('600 16px "Archivo Variable"').catch(() => [])]).then(() => {
     splash.dataset.done = ''
-    setTimeout(() => splash.remove(), 260)
+    setTimeout(() => splash.remove(), 700)
   })
 }

@@ -25,6 +25,11 @@ export type Desktop = {
   onUpdate(fn: (u: UpdateState) => void): void
   /** Kayıt yeri sorar ve dosyayı yazar. Kullanıcı vazgeçerse null. */
   save(data: ArrayBuffer, name: string, path?: string): Promise<string | null>
+  /** Seçilen klasöre sormadan yazar; aynı adda dosya varsa numara ekler. */
+  saveTo(data: ArrayBuffer, folder: string, name: string): Promise<string>
+  chooseFolder(): Promise<string | null>
+  /** Projelerin durduğu klasörü açar. */
+  openProjects(): Promise<void>
   reveal(path: string): Promise<void>
   cacheRead(key: string): Promise<ArrayBuffer | null>
   cacheWrite(key: string, data: ArrayBuffer): Promise<void>
